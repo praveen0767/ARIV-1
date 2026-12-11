@@ -188,7 +188,7 @@ class StripeBillingGateway(ABC):
                              metadata: dict[str, str] | None = None) -> list[dict[str, Any]]: ...
 
     @abstractmethod
-    async def create_payment_method(self, *, card_number: str = "4242424242424242",
+    async def create_payment_method(self, *, card_number: str = "pm_card_visa",
                                     exp_month: int = 12, exp_year: int = 2034,
                                     cvc: str = "123", metadata: dict | None = None,
                                     idempotency_key: str | None = None) -> dict[str, Any]: ...
@@ -327,8 +327,7 @@ class StripeSdkGateway(StripeBillingGateway):
         Duck-typed on the attributes the SDK exposes (``http_status``,
         ``request_id``, ``code``, ``decline_code``, ``error``, ``user_message``,
         ``param``, ``doc_url``) so real SDK errors and test doubles classify
-        identically. Secret-shaped text is redacted; the Stripe secret itself
-        is never included. ``None`` is returned for any field that is absent.
+        identically. Supports dict or object-based nested error attributes.
         """
         code: str | None = None
         decline_code: str | None = None
@@ -372,23 +371,36 @@ class StripeSdkGateway(StripeBillingGateway):
         decline_code = getattr(exc, "decline_code", None)
         doc_url = getattr(exc, "doc_url", None)
         err_obj = getattr(exc, "error", None)
-        if isinstance(err_obj, dict):
-            if err_obj.get("code"):
-                code = err_obj["code"]
-            if err_obj.get("decline_code"):
-                decline_code = err_obj["decline_code"]
-            if err_obj.get("doc_url"):
-                doc_url = err_obj["doc_url"]
-            payment_intent = err_obj.get("payment_intent")
-            if isinstance(payment_intent, dict):
-                payment_intent_id = payment_intent.get("id")
-            elif isinstance(payment_intent, str):
-                payment_intent_id = payment_intent
-            charge = err_obj.get("charge")
-            if isinstance(charge, dict):
-                charge_id = charge.get("id")
-            elif isinstance(charge, str):
-                charge_id = charge
+
+        def _get_nested(obj: Any, name: str) -> Any:
+            if isinstance(obj, dict):
+                return obj.get(name)
+            return getattr(obj, name, None)
+
+        if err_obj is not None:
+            c = _get_nested(err_obj, "code")
+            if c:
+                code = c
+            dc = _get_nested(err_obj, "decline_code")
+            if dc:
+                decline_code = dc
+            du = _get_nested(err_obj, "doc_url")
+            if du:
+                doc_url = du
+            pi = _get_nested(err_obj, "payment_intent")
+            if isinstance(pi, dict):
+                payment_intent_id = pi.get("id")
+            elif isinstance(pi, str):
+                payment_intent_id = pi
+            elif pi is not None:
+                payment_intent_id = getattr(pi, "id", str(pi))
+            ch = _get_nested(err_obj, "charge")
+            if isinstance(ch, dict):
+                charge_id = ch.get("id")
+            elif isinstance(ch, str):
+                charge_id = ch
+            elif ch is not None:
+                charge_id = getattr(ch, "id", str(ch))
 
         error_type = exc.__class__.__name__
         error_param = getattr(exc, "param", None)
@@ -555,22 +567,42 @@ class StripeSdkGateway(StripeBillingGateway):
             ]
         return items
 
-    async def create_payment_method(self, *, card_number="pm_card_visa",
-                                    exp_month=12, exp_year=2034, cvc="123",
-                                    metadata=None, idempotency_key=None):
-        # Support tokenized test card identifiers like "pm_card_visa" directly
-        # or fall back to card dictionary if a raw number is supplied.
-        pm_data: dict[str, Any]
-        if card_number.startswith("pm_") or card_number.startswith("tok_"):
-            pm_data = {"payment_method": card_number}
+    async def create_payment_method(self, *, card_number: str = "pm_card_visa",
+                                    exp_month: int = 12, exp_year: int = 2034,
+                                    cvc: str = "123", metadata: dict | None = None,
+                                    idempotency_key: str | None = None) -> dict[str, Any]:
+        """Create or reference a payment method.
+
+        - If ``card_number`` starts with ``pm_``, it is treated as an existing
+          Stripe PaymentMethod fixture ID (e.g. ``pm_card_visa``). In Stripe's
+          API model, existing payment methods are retrieved or attached directly
+          rather than re-created via PaymentMethod.create.
+        - If ``card_number`` starts with ``tok_``, it uses the legacy token creation form.
+        - Otherwise, it creates a card payment method from raw details.
+        """
+        if card_number.startswith("pm_"):
+            return await self.retrieve_payment_method(card_number)
+
+        if card_number.startswith("tok_"):
+            create_params: dict[str, Any] = {
+                "type": "card",
+                "card": {"token": card_number},
+                "metadata": metadata or {},
+            }
         else:
-            pm_data = {"card": {"number": card_number, "exp_month": exp_month,
-                                "exp_year": exp_year, "cvc": cvc}}
+            create_params = {
+                "type": "card",
+                "card": {
+                    "number": card_number,
+                    "exp_month": exp_month,
+                    "exp_year": exp_year,
+                    "cvc": cvc,
+                },
+                "metadata": metadata or {},
+            }
         return await self._call(
             self._stripe.PaymentMethod.create_async(
-                type="card",
-                **pm_data,
-                metadata=metadata or {},
+                **create_params,
                 **self._opts(idempotency_key),
             ),
             mutation=True,
