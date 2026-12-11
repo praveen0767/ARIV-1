@@ -359,9 +359,7 @@ class StripeTestStepExecutor:
         return clock, customer
 
     async def _invoice_context(self, ctx: StepContext):
-        clock, customer = await self._clock_and_customer(ctx)
-        subscription = await self._subscription_for(ctx, customer, create=False)
-        invoice, lines = await resolve_renewal_invoice(
+        clock, customer, subscription, invoice, lines = await resolve_renewal_invoice(
             self.gateway, customer_id=customer["id"],
             subscription_id=subscription["id"],
         )
