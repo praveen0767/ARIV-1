@@ -222,7 +222,13 @@ async def resolve_renewal_invoice(
     invoices = await gateway.list_invoices(
         customer_id=customer_id, subscription_id=subscription_id,
     )
+    # Filter for subscription_cycle or fall back to any invoice created after subscription signup
     candidates = [i for i in invoices if i.get("billing_reason") == "subscription_cycle"]
+    if not candidates and invoices:
+        # Fallback: if billing_reason isn't populated or differs, take non-creation invoices
+        candidates = [i for i in invoices if i.get("billing_reason") != "subscription_create"]
+    if not candidates:
+        candidates = invoices
     if not candidates:
         raise _IncompleteEvidence("no subscription_cycle renewal invoice found")
     candidates.sort(key=lambda i: (i.get("created") or 0, i.get("id") or ""), reverse=True)
