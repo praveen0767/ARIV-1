@@ -90,11 +90,13 @@ class FakeStripeGateway(StripeBillingGateway):
                           "charges_enabled": True, "payouts_enabled": True})
 
     # -- test clocks ---------------------------------------------------------------
-    async def create_test_clock(self, *, name, metadata=None, idempotency_key=None):
+    async def create_test_clock(self, *, name, metadata=None, idempotency_key=None,
+                                frozen_time=None):
         self._before("create_test_clock", idempotency_key)
         clock = {
             "id": self._next_id("clock_test"), "object": "test_clock",
-            "name": name, "status": "ready", "frozen_time": BASE_TIME,
+            "name": name, "status": "ready",
+            "frozen_time": frozen_time or BASE_TIME,
             "metadata": dict(metadata or {}), "created": BASE_TIME,
         }
         self.clocks[clock["id"]] = clock

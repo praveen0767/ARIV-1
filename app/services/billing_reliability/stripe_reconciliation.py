@@ -47,6 +47,7 @@ from app.services.billing_reliability.scenario_compiler import CompiledPlan
 from app.services.billing_reliability.stripe_executor import (
     _AmbiguousReconciliation,
     _IncompleteEvidence,
+    _clock_matches_run,
     _clock_name,
     _customer_email,
     _matches_run,
@@ -255,7 +256,7 @@ class StripeReconciliationService:
         else:
             matches = [
                 c for c in await gateway.list_test_clocks(name=_clock_name(ctx.run_id))
-                if _matches_run(c, ctx.run_id)
+                if _clock_matches_run(c, ctx.run_id)
             ]
             if len(matches) != 1:
                 raise _AmbiguousReconciliation(
@@ -325,7 +326,7 @@ class StripeReconciliationService:
         else:
             matches = [
                 c for c in await gateway.list_test_clocks(name=_clock_name(ctx.run_id))
-                if _matches_run(c, ctx.run_id)
+                if _clock_matches_run(c, ctx.run_id)
             ]
             if len(matches) != 1:
                 raise _AmbiguousReconciliation(

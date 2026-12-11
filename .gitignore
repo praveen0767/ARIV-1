@@ -20,3 +20,4 @@ dist/
 artifacts/benchmarks/judge_benchmark_seed42_42.json
 artifacts/benchmarks/plots/
 pytest_output.txt
+.aider*
