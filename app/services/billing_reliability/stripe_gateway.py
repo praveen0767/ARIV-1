@@ -29,6 +29,7 @@ _LIVE_KEY_PREFIXES = ("sk_live_", "rk_live_", "pk_live_", "whsec_")
 
 class StripeGatewayError(Exception):
     """Base for gateway failures surfaced to the executor as infra outcomes."""
+    stripe_diagnostics: dict[str, Any] | None = None
 
 
 class StripeLiveModeError(StripeGatewayError):
