@@ -90,3 +90,100 @@ class ScenarioDefinition(Definition):
         if value != RENEWAL_STEPS:
             raise ValueError("monthly renewal requires all eight steps in the specified order")
         return value
+
+
+# ---------------------------------------------------------------------------
+# Durable billing-run status dimensions (Task 003)
+#
+# Execution status, verdict, and billing status are three independent
+# dimensions and are never combined into a single status. A completed run can
+# carry verdict DEFECT and still be eligible for billing later.
+# ---------------------------------------------------------------------------
+
+
+class ExecutionStatus(str, Enum):
+    """Lifecycle of a billing run's execution, independent of verdict/billing."""
+
+    QUEUED = "QUEUED"
+    PROVISIONING = "PROVISIONING"
+    DRIVING_APP = "DRIVING_APP"
+    ADVANCING_CLOCK = "ADVANCING_CLOCK"
+    AWAITING_STRIPE = "AWAITING_STRIPE"
+    COLLECTING_EVIDENCE = "COLLECTING_EVIDENCE"
+    VALIDATING = "VALIDATING"
+    COMPLETED = "COMPLETED"
+    INFRA_ERROR = "INFRA_ERROR"
+    TIMED_OUT = "TIMED_OUT"
+    CANCELLED = "CANCELLED"
+
+
+class Verdict(str, Enum):
+    """Evaluative outcome of a run. Independent of execution and billing status."""
+
+    NOT_EVALUATED = "NOT_EVALUATED"
+    PASS = "PASS"
+    DEFECT = "DEFECT"
+    INCONCLUSIVE = "INCONCLUSIVE"
+
+
+class BillingStatus(str, Enum):
+    """Billing-eligibility/reporting dimension. Task 003 only sets ELIGIBLE;
+    it does not implement any actual meter reporting (later phase)."""
+
+    NOT_ELIGIBLE = "NOT_ELIGIBLE"
+    ELIGIBLE = "ELIGIBLE"
+    LEDGERED = "LEDGERED"
+    REPORT_PENDING = "REPORT_PENDING"
+    REPORTED = "REPORTED"
+    RECONCILED = "RECONCILED"
+    BILLING_EXCEPTION = "BILLING_EXCEPTION"
+
+
+class StepExecutionStatus(str, Enum):
+    """Execution state of one ordered run step."""
+
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"
+    CANCELLED = "CANCELLED"
+
+
+class AttemptStatus(str, Enum):
+    """Outcome of one execution attempt of a run step."""
+
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"
+    CANCELLED = "CANCELLED"
+
+
+class OutboxStatus(str, Enum):
+    """Lifecycle of a durable run command in the billing run outbox."""
+
+    PENDING = "PENDING"
+    CLAIMED = "CLAIMED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    UNKNOWN = "UNKNOWN"
+    DEAD_LETTERED = "DEAD_LETTERED"
+
+
+class FailureClassification(str, Enum):
+    """Why an execution did not complete normally. Never used for verdicts:
+    a DEFECT verdict is an evaluation outcome, not a failure classification."""
+
+    INFRASTRUCTURE_ERROR = "INFRASTRUCTURE_ERROR"
+    EXECUTOR_ERROR = "EXECUTOR_ERROR"
+    TIMEOUT = "TIMEOUT"
+    UNKNOWN_OPERATION = "UNKNOWN_OPERATION"
+    WORKER_INTERRUPTED = "WORKER_INTERRUPTED"
+    ATTEMPTS_EXHAUSTED = "ATTEMPTS_EXHAUSTED"
+
+
+# Friendly aliases matching the "run" terminology of the task specification.
+RunExecutionStatus = ExecutionStatus
+RunVerdict = Verdict
+RunBillingStatus = BillingStatus

@@ -29,3 +29,9 @@ if Base is not object:
     from app.domain.billing_reliability.models import (
         BillingContract, BillingContractVersion, BillingScenario, BillingScenarioVersion,
     )
+    from app.domain.billing_reliability.run_models import (
+        EvidenceObject, RunOutbox, RunStep, RunAttempt, TestRun,
+        ExecutionStatus as BillingRunExecutionStatus,
+        Verdict, BillingStatus, StepExecutionStatus, AttemptStatus,
+        OutboxStatus, FailureClassification,
+    )
