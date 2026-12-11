@@ -218,19 +218,22 @@ async def resolve_subscription(
 async def resolve_renewal_invoice(
     gateway: StripeBillingGateway, *, customer_id: str, subscription_id: str,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """Latest subscription-cycle invoice + all its lines (paginated upstream)."""
+    """Strict renewal invoice resolution: strictly requires billing_reason == 'subscription_cycle'.
+
+    Never falls back to subscription_create or arbitrary invoices.
+    """
     invoices = await gateway.list_invoices(
         customer_id=customer_id, subscription_id=subscription_id,
     )
-    # Filter for subscription_cycle or fall back to any invoice created after subscription signup
-    candidates = [i for i in invoices if i.get("billing_reason") == "subscription_cycle"]
-    if not candidates and invoices:
-        # Fallback: if billing_reason isn't populated or differs, take non-creation invoices
-        candidates = [i for i in invoices if i.get("billing_reason") != "subscription_create"]
+    candidates = [
+        i for i in invoices
+        if i.get("billing_reason") == "subscription_cycle"
+    ]
     if not candidates:
-        candidates = invoices
-    if not candidates:
-        raise _IncompleteEvidence("no subscription_cycle renewal invoice found")
+        raise _IncompleteEvidence(
+            f"no subscription_cycle renewal invoice found for subscription {subscription_id} "
+            f"(available invoices: {[(i.get('id'), i.get('billing_reason'), i.get('status')) for i in invoices]})"
+        )
     candidates.sort(key=lambda i: (i.get("created") or 0, i.get("id") or ""), reverse=True)
     invoice = require_test_mode(await gateway.retrieve_invoice(candidates[0]["id"]))
     if invoice.get("customer") not in (None, customer_id):
@@ -240,6 +243,8 @@ async def resolve_renewal_invoice(
         sub_ref = sub_ref.get("id")
     if sub_ref not in (None, subscription_id):
         raise _IncompleteEvidence("renewal invoice belongs to a different subscription")
+    if invoice.get("billing_reason") != "subscription_cycle":
+        raise _IncompleteEvidence("selected invoice is not a subscription_cycle renewal")
     lines = [require_test_mode(line) for line in await gateway.list_invoice_lines(invoice["id"])]
     return invoice, lines
 
@@ -413,6 +418,7 @@ class StripeTestStepExecutor:
                 evidence_objects=(self._spec("test_clock", clock),),
             )
 
+        # Step 1: Advance clock to subscription current_period_end (triggers draft renewal invoice generation)
         await self.gateway.advance_test_clock(
             clock["id"],
             frozen_time=target,
@@ -434,12 +440,40 @@ class StripeTestStepExecutor:
                         FailureClassification.EXECUTOR_ERROR,
                         "test clock ready but frozen_time did not reach advance target",
                     )
+                break
+            if time.monotonic() >= deadline:
+                return self._failed(
+                    FailureClassification.TIMEOUT,
+                    "timed out waiting for Stripe test clock to become ready",
+                )
+            await asyncio.sleep(interval)
+            interval = min(interval * 1.5, self.poll_max_interval_seconds)
+
+        # Step 2: Per Stripe advanced test-clock documentation, draft renewal invoices
+        # remain in draft for 1 hour before finalisation/payment collection. Advance clock +3600s.
+        finalization_target = target + 3600
+        await self.gateway.advance_test_clock(
+            clock["id"],
+            frozen_time=finalization_target,
+            idempotency_key=f"{ctx.operation_identity}:advance_finalization:{finalization_target}",
+        )
+        deadline = time.monotonic() + self.advance_timeout_seconds
+        interval = self.poll_interval_seconds
+        while True:
+            current = require_test_mode(await self.gateway.retrieve_test_clock(clock["id"]))
+            status = current.get("status")
+            if status == "internal_failure":
+                return self._failed(
+                    FailureClassification.EXECUTOR_ERROR,
+                    "Stripe test clock reported internal_failure during finalization advance",
+                )
+            if status == "ready":
                 return StepOutcome(
                     status=AttemptStatus.SUCCEEDED,
                     observation={
                         "test_clock_id": current["id"],
                         "frozen_time": current.get("frozen_time"),
-                        "advance_target": target,
+                        "advance_target": finalization_target,
                     },
                     source_system="stripe",
                     evidence_objects=(self._spec("test_clock", current),),
@@ -447,7 +481,7 @@ class StripeTestStepExecutor:
             if time.monotonic() >= deadline:
                 return self._failed(
                     FailureClassification.TIMEOUT,
-                    "timed out waiting for Stripe test clock to become ready",
+                    "timed out waiting for Stripe test clock finalization ready state",
                 )
             await asyncio.sleep(interval)
             interval = min(interval * 1.5, self.poll_max_interval_seconds)
