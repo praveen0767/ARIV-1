@@ -1,0 +1,19 @@
+{
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "scenario_id": "pro_monthly_renewal",
+  "version": 1,
+  "contract": {
+    "contract_id": "pro_monthly",
+    "version": 1
+  },
+  "steps": [
+    "merchant_subscription_signup",
+    "advance_clock_to_next_renewal",
+    "observe_subscription",
+    "collect_invoice_evidence",
+    "assert_invoice_amount",
+    "assert_invoice_currency",
+    "assert_payment_status",
+    "assert_entitlement_status"
+  ]
+}

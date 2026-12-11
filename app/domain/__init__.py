@@ -23,3 +23,9 @@ from app.domain.recovery.recovery_outcome import RecoveryOutcome, RecoveryOutcom
 from app.domain.recovery.recovery_measurement import RecoveryMeasurement
 from app.domain.recovery.experiment import Experiment, ExperimentStatus
 from app.domain.recovery.baseline_decision import BaselineDecision
+
+# Benchmarks can import the legacy domain without SQLAlchemy installed.
+if Base is not object:
+    from app.domain.billing_reliability.models import (
+        BillingContract, BillingContractVersion, BillingScenario, BillingScenarioVersion,
+    )

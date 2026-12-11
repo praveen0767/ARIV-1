@@ -1,0 +1,18 @@
+{
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "contract_id": "pro_monthly",
+  "version": 1,
+  "approval": "approved",
+  "terms": {
+    "plan_key": "pro_monthly",
+    "currency": "USD",
+    "unit_amount_minor": 4900,
+    "quantity": 1,
+    "interval": "month",
+    "interval_count": 1,
+    "trial": "none",
+    "subscription_state": "active",
+    "payment_state": "paid",
+    "entitlement_state": "granted"
+  }
+}

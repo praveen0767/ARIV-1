@@ -1,0 +1,53 @@
+{
+  "format_version": 1,
+  "tenant_id": "00000000-0000-4000-8000-000000000001",
+  "scenario_id": "pro_monthly_renewal",
+  "scenario_version": 1,
+  "contract": {
+    "contract_id": "pro_monthly",
+    "version": 1
+  },
+  "terms": {
+    "plan_key": "pro_monthly",
+    "currency": "USD",
+    "unit_amount_minor": 4900,
+    "quantity": 1,
+    "interval": "month",
+    "interval_count": 1,
+    "trial": "none",
+    "subscription_state": "active",
+    "payment_state": "paid",
+    "entitlement_state": "granted"
+  },
+  "steps": [
+    {
+      "action": "merchant_subscription_signup"
+    },
+    {
+      "action": "advance_clock_to_next_renewal"
+    },
+    {
+      "action": "observe_subscription",
+      "expected": "active"
+    },
+    {
+      "action": "collect_invoice_evidence"
+    },
+    {
+      "action": "assert_invoice_amount",
+      "expected": 4900
+    },
+    {
+      "action": "assert_invoice_currency",
+      "expected": "USD"
+    },
+    {
+      "action": "assert_payment_status",
+      "expected": "paid"
+    },
+    {
+      "action": "assert_entitlement_status",
+      "expected": "granted"
+    }
+  ]
+}
