@@ -220,15 +220,36 @@ async def resolve_renewal_invoice(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Strict renewal invoice resolution: strictly requires billing_reason == 'subscription_cycle'.
 
+    Supports both legacy top-level subscription field and parent.subscription_details.subscription.
     Never falls back to subscription_create or arbitrary invoices.
     """
     invoices = await gateway.list_invoices(
         customer_id=customer_id, subscription_id=subscription_id,
     )
-    candidates = [
-        i for i in invoices
-        if i.get("billing_reason") == "subscription_cycle"
-    ]
+    candidates = []
+    for i in invoices:
+        if i.get("billing_reason") != "subscription_cycle":
+            continue
+        cust_ref = i.get("customer")
+        if isinstance(cust_ref, dict):
+            cust_ref = cust_ref.get("id")
+        if cust_ref and cust_ref != customer_id:
+            continue
+
+        sub_ref = i.get("subscription")
+        if isinstance(sub_ref, dict):
+            sub_ref = sub_ref.get("id")
+        if not sub_ref:
+            parent = i.get("parent") or {}
+            if isinstance(parent, dict):
+                details = parent.get("subscription_details") or {}
+                if isinstance(details, dict):
+                    sub_ref = details.get("subscription")
+                    if isinstance(sub_ref, dict):
+                        sub_ref = sub_ref.get("id")
+        if sub_ref == subscription_id:
+            candidates.append(i)
+
     if not candidates:
         raise _IncompleteEvidence(
             f"no subscription_cycle renewal invoice found for subscription {subscription_id} "
@@ -236,13 +257,6 @@ async def resolve_renewal_invoice(
         )
     candidates.sort(key=lambda i: (i.get("created") or 0, i.get("id") or ""), reverse=True)
     invoice = require_test_mode(await gateway.retrieve_invoice(candidates[0]["id"]))
-    if invoice.get("customer") not in (None, customer_id):
-        raise _IncompleteEvidence("renewal invoice belongs to a different customer")
-    sub_ref = invoice.get("subscription")
-    if isinstance(sub_ref, dict):
-        sub_ref = sub_ref.get("id")
-    if sub_ref not in (None, subscription_id):
-        raise _IncompleteEvidence("renewal invoice belongs to a different subscription")
     if invoice.get("billing_reason") != "subscription_cycle":
         raise _IncompleteEvidence("selected invoice is not a subscription_cycle renewal")
     lines = [require_test_mode(line) for line in await gateway.list_invoice_lines(invoice["id"])]
@@ -418,7 +432,7 @@ class StripeTestStepExecutor:
                 evidence_objects=(self._spec("test_clock", clock),),
             )
 
-        # Step 1: Advance clock to subscription current_period_end (triggers draft renewal invoice generation)
+        # Stage 1: Advance clock to subscription current_period_end (triggers draft renewal invoice generation)
         await self.gateway.advance_test_clock(
             clock["id"],
             frozen_time=target,
@@ -449,7 +463,7 @@ class StripeTestStepExecutor:
             await asyncio.sleep(interval)
             interval = min(interval * 1.5, self.poll_max_interval_seconds)
 
-        # Step 2: Per Stripe advanced test-clock documentation, draft renewal invoices
+        # Stage 2: Per Stripe advanced test-clock documentation, draft renewal invoices
         # remain in draft for 1 hour before finalisation/payment collection. Advance clock +3600s.
         finalization_target = target + 3600
         await self.gateway.advance_test_clock(
@@ -468,6 +482,11 @@ class StripeTestStepExecutor:
                     "Stripe test clock reported internal_failure during finalization advance",
                 )
             if status == "ready":
+                if int(current.get("frozen_time") or 0) < finalization_target:
+                    return self._failed(
+                        FailureClassification.EXECUTOR_ERROR,
+                        "test clock ready but frozen_time did not reach finalization target",
+                    )
                 return StepOutcome(
                     status=AttemptStatus.SUCCEEDED,
                     observation={
