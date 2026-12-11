@@ -31,13 +31,14 @@ pytestmark = pytest.mark.stripe_integration
 
 
 def _gateway_or_skip() -> StripeSdkGateway:
-    if os.environ.get("RUN_STRIPE_INTEGRATION") != "1":
+    enabled = os.environ.get("RUN_STRIPE_INTEGRATION") == "1"
+    key = settings.STRIPE_SECRET_KEY or ""
+    if not enabled:
         pytest.skip("stripe_integration disabled (set RUN_STRIPE_INTEGRATION=1)")
-    key = os.environ.get("STRIPE_SECRET_KEY", "")
     try:
         validate_test_secret_key(key)
-    except Exception:
-        pytest.skip("no valid Stripe sandbox test key configured")
+    except Exception as exc:
+        pytest.fail(f"RUN_STRIPE_INTEGRATION=1 is set, but Stripe secret key configuration is invalid or missing: {exc}")
     return StripeSdkGateway(
         key, api_version=resolve_stripe_api_version(settings.STRIPE_API_VERSION),
     )
@@ -99,3 +100,16 @@ async def test_stripe_sandbox_stale_mapping_is_defect(monkeypatch):
     invoice_evidence = [e for e in evidence if e.object_type == "invoice"]
     assert invoice_evidence
     assert invoice_evidence[0].snapshot["total"] == 2900
+
+
+def test_integration_config_skips_when_disabled(monkeypatch):
+    monkeypatch.delenv("RUN_STRIPE_INTEGRATION", raising=False)
+    with pytest.raises(pytest.skip.Exception):
+        _gateway_or_skip()
+
+
+def test_integration_config_fails_when_enabled_without_key(monkeypatch):
+    monkeypatch.setenv("RUN_STRIPE_INTEGRATION", "1")
+    monkeypatch.setattr(settings, "STRIPE_SECRET_KEY", "")
+    with pytest.raises(pytest.failed.Exception):
+        _gateway_or_skip()
