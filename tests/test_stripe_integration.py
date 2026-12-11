@@ -66,7 +66,7 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
 
         finished = await load_run(maker, run.id)
         
-        # Enhanced diagnostics capture before teardown (using verified model columns)
+        # Secure diagnostics capture before teardown with strict allowlisting and redaction
         async with maker() as session:
             steps = list((await session.execute(
                 select(RunStep).where(RunStep.run_id == run.id).order_by(RunStep.step_order)
@@ -86,6 +86,9 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
 
         if finished.execution_status.value != "COMPLETED":
             failed_steps = [s for s in steps if s.execution_status.value in ("FAILED", "UNKNOWN")]
+            latest_outbox = outboxes[-1] if outboxes else None
+            latest_outbox_error = _redact(latest_outbox.last_error) if latest_outbox and latest_outbox.last_error else None
+
             diag_info = {
                 "run_id": str(run.id),
                 "execution_status": finished.execution_status.value,
@@ -97,19 +100,19 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
                         "step_order": s.step_order,
                         "step_type": s.step_type,
                         "status": s.execution_status.value,
-                        "last_error": s.last_error,
+                        "last_error": _redact(s.last_error) if s.last_error else None,
                         "last_error_classification": s.last_error_classification,
                     }
                     for s in failed_steps
                 ],
-                "latest_outbox_error": outboxes[-1].last_error if outboxes else None,
+                "latest_outbox_error": latest_outbox_error,
                 "attempts_summary": [
                     {
                         "step_id": str(a.step_id),
                         "attempt_number": a.attempt_number,
                         "status": a.status.value,
                         "error_classification": a.error_classification,
-                        "error_message": a.error_message,
+                        "error_message": _redact(a.error_message) if a.error_message else None,
                         "details": _redact(a.details) if a.details else None,
                     }
                     for a in attempts if a.status.value in ("FAILED", "UNKNOWN")
