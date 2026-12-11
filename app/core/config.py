@@ -69,6 +69,15 @@ class Settings(BaseSettings):
     RAZORPAY_ENVIRONMENT: str = "SANDBOX"
     RAZORPAY_TIMEOUT_SECONDS: float = 10.0
 
+    # Stripe billing-reliability driver (Task 004). Sandbox/test keys only;
+    # live-mode keys are rejected fail-closed in the Stripe gateway. Never
+    # commit a real value — set STRIPE_SECRET_KEY in the environment only.
+    STRIPE_SECRET_KEY: str = ""
+    # Pin: stripe==17.1.0 bundles API 2026-11-18.endive as its current version.
+    STRIPE_API_VERSION: str = "2026-11-18.endive"
+    # local (deterministic, default) | stripe (real sandbox Test Clock driver)
+    BILLING_RELIABILITY_EXECUTOR: str = "local"
+
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_CHAT_ID: str = ""
     TELEGRAM_TIMEOUT_SECONDS: float = 5.0

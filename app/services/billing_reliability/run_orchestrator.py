@@ -331,9 +331,9 @@ class RunOrchestrator:
         Completed (SUCCEEDED) steps are never reset or re-executed. FAILED or
         orphaned RUNNING steps become PENDING again under their original
         stable operation identities. Runs with an UNKNOWN step are rejected:
-        an ambiguous external operation must be reconciled before any further
-        mutation is attempted, and reconciliation is out of scope here.
-        Flushes only; the caller commits.
+        an ambiguous external operation must first be resolved by
+        ``StripeReconciliationService`` (Task 004), which establishes the
+        outcome and then reuses this retry path. Flushes only; caller commits.
         """
         tenant_id = _tenant_id_of(tenant_or_id)
         run = await RunOrchestrator.get_run(session, tenant_id, run_id)

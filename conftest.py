@@ -24,6 +24,15 @@ class AsyncClient(_httpx.AsyncClient):
             kwargs.setdefault("base_url", "http://test")
         super().__init__(*args, **kwargs)
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "stripe_integration: real Stripe sandbox tests (disabled by default; "
+        "require RUN_STRIPE_INTEGRATION=1, a valid test key, and "
+        "BILLING_TEST_DATABASE_URL)",
+    )
+
+
 # Expose the patched AsyncClient in the httpx module namespace for imports
 _httpx.AsyncClient = AsyncClient
 

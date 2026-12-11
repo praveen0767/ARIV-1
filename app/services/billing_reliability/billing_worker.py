@@ -1,9 +1,9 @@
 """Durable billing-reliability worker.
 
-Separate from the Razorpay ExecutionWorker; this worker never calls Stripe,
-the merchant application, or any external provider. It claims RunOutbox
-commands with PostgreSQL ``FOR UPDATE SKIP LOCKED`` plus database-backed
-leases, executes each run's steps with a deterministic local executor, and
+Separate from the Razorpay ExecutionWorker. It claims RunOutbox commands
+with PostgreSQL ``FOR UPDATE SKIP LOCKED`` plus database-backed leases,
+delegates each step to a pluggable executor (deterministic local executor
+by default; the Task 004 Stripe sandbox executor when configured), and
 checkpoints every step in its own committed transaction:
 
 1. attempt-start checkpoint (attempt RUNNING, step RUNNING, phase advanced),
@@ -27,9 +27,9 @@ import hashlib
 import json
 import logging
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
-from typing import Any, Callable
+from typing import Any, Awaitable, Callable, Protocol
 from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
@@ -73,6 +73,21 @@ SessionFactory = Callable[[], AsyncSession]
 
 
 @dataclass(frozen=True)
+class ExternalResourceRecord:
+    """An external object persisted for this run by a previous attempt."""
+
+    resource_type: str
+    external_id: str
+    operation_identity: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+# Callback the worker supplies so executors can persist an external object
+# ID immediately after a successful external POST, before returning.
+RecordExternalResource = Callable[..., Awaitable[None]]
+
+
+@dataclass(frozen=True)
 class StepContext:
     tenant_id: UUID
     run_id: UUID
@@ -84,6 +99,23 @@ class StepContext:
     plan_sha256: str
     compiled_plan: CompiledPlan
     expected: Any = None
+    prior_external_resources: tuple[ExternalResourceRecord, ...] = ()
+    record_external_resource: RecordExternalResource | None = field(
+        default=None, repr=False, compare=False,
+    )
+
+
+@dataclass(frozen=True)
+class EvidenceSpec:
+    """One evidence object an executor wants persisted for its step."""
+
+    source_system: str
+    object_type: str
+    external_id: str | None
+    snapshot: dict[str, Any]
+    api_version: str | None = None
+    observed_at: datetime | None = None
+    storage_reference: str | None = None
 
 
 @dataclass
@@ -99,6 +131,15 @@ class StepOutcome:
     object_type: str = "step_observation"
     external_id: str | None = None
     api_version: str | None = "1"
+    # When supplied, the worker persists exactly these evidence objects
+    # (e.g. one per Stripe object) instead of the single default wrapper.
+    evidence_objects: tuple[EvidenceSpec, ...] | list[EvidenceSpec] | None = None
+
+
+class StepExecutor(Protocol):
+    """Executor interface consumed by BillingReliabilityWorker."""
+
+    async def execute(self, ctx: StepContext) -> StepOutcome: ...
 
 
 class LocalTestStepExecutor:
@@ -224,7 +265,7 @@ class BillingReliabilityWorker:
         lease_seconds: int = 30,
         batch_size: int = 1,
         max_attempts: int = 3,
-        executor: LocalTestStepExecutor | None = None,
+        executor: StepExecutor | None = None,
     ):
         self.worker_id = worker_id or f"billing-worker-{uuid.uuid4().hex[:12]}"
         self.lease_seconds = lease_seconds
@@ -462,7 +503,26 @@ class BillingReliabilityWorker:
                     step.execution_status = StepExecutionStatus.PENDING
 
                 action = Action(step.step_type)
+                if run.execution_status == ExecutionStatus.QUEUED:
+                    # Requeued runs (retry/reconciliation) re-enter via PROVISIONING.
+                    transition_run(run, ExecutionStatus.PROVISIONING, now=now)
                 transition_run(run, ACTION_PHASES[action], now=now)
+
+                prior_attempts = list((await session.execute(
+                    select(RunAttempt)
+                    .where(RunAttempt.run_id == run.id)
+                    .order_by(RunAttempt.started_at, RunAttempt.attempt_number)
+                )).scalars().all())
+                prior_resources: list[ExternalResourceRecord] = []
+                for prior in prior_attempts:
+                    for entry in (prior.details or {}).get("external_resources") or []:
+                        if isinstance(entry, dict) and entry.get("external_id"):
+                            prior_resources.append(ExternalResourceRecord(
+                                resource_type=str(entry.get("resource_type")),
+                                external_id=str(entry["external_id"]),
+                                operation_identity=entry.get("operation_identity"),
+                                metadata=dict(entry.get("metadata") or {}),
+                            ))
 
                 existing_attempts = await session.scalar(
                     select(func.count()).select_from(RunAttempt).where(
@@ -496,6 +556,38 @@ class BillingReliabilityWorker:
                 expected = next(
                     (p.expected for p in plan.steps if p.action == action), None,
                 )
+                attempt_pk = attempt.id
+
+                async def record_external_resource(
+                    resource_type: str,
+                    external_id: str,
+                    metadata: dict[str, Any] | None = None,
+                    operation_identity: str | None = None,
+                ) -> None:
+                    """Persist an external ID on the RUNNING attempt, committed now."""
+                    recorded_at = datetime.now(timezone.utc)
+                    async with factory() as record_session:
+                        async with record_session.begin():
+                            current = await record_session.get(RunAttempt, attempt_pk)
+                            details = dict(current.details or {})
+                            resources = [
+                                entry for entry in details.get("external_resources") or []
+                                if not (
+                                    entry.get("resource_type") == resource_type
+                                    and entry.get("external_id") == external_id
+                                )
+                            ]
+                            resources.append({
+                                "resource_type": resource_type,
+                                "external_id": external_id,
+                                "operation_identity": operation_identity
+                                or step.operation_identity,
+                                "metadata": metadata or {},
+                                "recorded_at": recorded_at.isoformat(),
+                            })
+                            details["external_resources"] = resources
+                            current.details = details
+
                 ctx = StepContext(
                     tenant_id=run.tenant_id,
                     run_id=run.id,
@@ -507,6 +599,8 @@ class BillingReliabilityWorker:
                     plan_sha256=run.compiled_plan_sha256,
                     compiled_plan=plan,
                     expected=expected,
+                    prior_external_resources=tuple(prior_resources),
+                    record_external_resource=record_external_resource,
                 )
                 return ctx, attempt.id
 
@@ -547,16 +641,37 @@ class BillingReliabilityWorker:
 
                 attempt.status = outcome.status
                 attempt.finished_at = now
-                attempt.details = {
+                # Merge (never replace) so external resources recorded by the
+                # executor during execution via the callback are preserved.
+                merged_details = dict(attempt.details or {})
+                merged_details.update({
                     "worker_id": self.worker_id,
                     "observation": _redact(outcome.observation),
                     "assertion_passed": outcome.assertion_passed,
-                }
+                })
+                attempt.details = merged_details
                 if outcome.error_classification is not None:
                     attempt.error_classification = outcome.error_classification.value
                 attempt.error_message = outcome.error_message
 
-                if outcome.observation is not None:
+                if outcome.evidence_objects:
+                    for spec in outcome.evidence_objects:
+                        snapshot = _redact(spec.snapshot)
+                        session.add(EvidenceObject(
+                            tenant_id=ctx.tenant_id,
+                            run_id=ctx.run_id,
+                            step_id=ctx.step_id,
+                            attempt_id=attempt.id,
+                            source_system=spec.source_system,
+                            object_type=spec.object_type,
+                            external_id=spec.external_id,
+                            observed_at=spec.observed_at or now,
+                            api_version=spec.api_version,
+                            snapshot=snapshot,
+                            storage_reference=spec.storage_reference,
+                            content_hash=content_hash_for(snapshot),
+                        ))
+                elif outcome.observation is not None:
                     snapshot = _evidence_snapshot(ctx, outcome)
                     session.add(EvidenceObject(
                         tenant_id=ctx.tenant_id,
@@ -612,3 +727,22 @@ class BillingReliabilityWorker:
                     transition_run(run, ExecutionStatus.INFRA_ERROR,
                                    failure_classification=classification, now=now)
                 return "stop"
+
+
+def executor_from_settings(settings_obj: Any) -> StepExecutor:
+    """Build the configured step executor. Fails closed on bad Stripe config.
+
+    ``BILLING_RELIABILITY_EXECUTOR=local`` (default) never touches Stripe.
+    ``stripe`` requires a validated sandbox test key (see stripe_gateway);
+    live/invalid keys raise before any API call is attempted.
+    """
+    mode = str(getattr(settings_obj, "BILLING_RELIABILITY_EXECUTOR", "local") or "local").lower()
+    if mode == "local":
+        return LocalTestStepExecutor()
+    if mode != "stripe":
+        raise ValueError(
+            "BILLING_RELIABILITY_EXECUTOR must be 'local' or 'stripe'"
+        )
+    from app.services.billing_reliability.stripe_executor import build_stripe_executor
+
+    return build_stripe_executor(settings_obj)
