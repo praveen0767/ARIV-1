@@ -111,5 +111,5 @@ def test_integration_config_skips_when_disabled(monkeypatch):
 def test_integration_config_fails_when_enabled_without_key(monkeypatch):
     monkeypatch.setenv("RUN_STRIPE_INTEGRATION", "1")
     monkeypatch.setattr(settings, "STRIPE_SECRET_KEY", "")
-    with pytest.raises(pytest.failed.Exception):
+    with pytest.raises(pytest.fail.Exception):
         _gateway_or_skip()
