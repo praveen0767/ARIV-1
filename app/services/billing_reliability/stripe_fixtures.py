@@ -38,8 +38,13 @@ def _verify_price(price: dict[str, Any], *, amount_minor: int, currency: str,
     problems = []
     if price.get("unit_amount") != amount_minor:
         problems.append(f"amount {price.get('unit_amount')} != {amount_minor}")
-    if price.get("currency") != currency:
-        problems.append(f"currency {price.get('currency')} != {currency}")
+    
+    observed_currency = price.get("currency")
+    if not isinstance(observed_currency, str) or not observed_currency.strip():
+        problems.append(f"invalid or missing currency: {observed_currency}")
+    elif observed_currency.upper() != currency.upper():
+        problems.append(f"currency {observed_currency} != {currency}")
+
     if recurring.get("interval") != interval or recurring.get("interval_count") != 1:
         problems.append(f"recurring {recurring} != {interval} x1")
     if price.get("active") is not True:
