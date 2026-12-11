@@ -74,6 +74,16 @@ def _matches_run(obj: dict[str, Any], run_id: UUID) -> bool:
     return (obj.get("metadata") or {}).get("ariv_run_id") == str(run_id)
 
 
+def _clock_matches_run(obj: dict[str, Any], run_id: UUID) -> bool:
+    """Test Clocks cannot carry metadata via the live API (verified 400
+    parameter_unknown), so adoption keys on the deterministic clock name
+    (already unique per run). A clock whose metadata names a *different*
+    run never matches; absent run metadata (live clocks) matches by name."""
+    metadata = obj.get("metadata") or {}
+    owner = metadata.get("ariv_run_id")
+    return owner is None or owner == str(run_id)
+
+
 def _prior(ctx: StepContext, resource_type: str) -> ExternalResourceRecord | None:
     found = [r for r in ctx.prior_external_resources if r.resource_type == resource_type]
     return found[-1] if found else None
@@ -101,7 +111,7 @@ async def resolve_test_clock(gateway: StripeBillingGateway, ctx: StepContext) ->
         return clock
     matches = [
         c for c in await gateway.list_test_clocks(name=_clock_name(ctx.run_id))
-        if _matches_run(c, ctx.run_id)
+        if _clock_matches_run(c, ctx.run_id)
     ]
     if len(matches) > 1:
         raise _AmbiguousReconciliation(
