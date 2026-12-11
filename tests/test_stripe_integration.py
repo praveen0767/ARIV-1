@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.domain.billing_reliability.models import EvidenceObject
+from app.domain.billing_reliability.models import EvidenceObject, RunAttempt, RunOutbox, RunStep, TestRun
 from app.services.billing_reliability.billing_worker import BillingReliabilityWorker
 from app.services.billing_reliability.demo_merchant import DemoMerchantApp
 from app.services.billing_reliability.stripe_executor import StripeTestStepExecutor
@@ -65,13 +65,58 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
         ).run_until_idle(maker)
 
         finished = await load_run(maker, run.id)
+        
+        # Enhanced diagnostics capture before teardown
         async with maker() as session:
+            steps = list((await session.execute(
+                select(RunStep).where(RunStep.run_id == run.id).order_by(RunStep.step_order)
+            )).scalars().all())
+            attempts = list((await session.execute(
+                select(RunAttempt).where(RunAttempt.run_id == run.id).order_by(RunAttempt.started_at)
+            )).scalars().all())
+            outboxes = list((await session.execute(
+                select(RunOutbox).where(RunOutbox.run_id == run.id).order_by(RunOutbox.created_at)
+            )).scalars().all())
             evidence = list((await session.execute(
                 select(EvidenceObject).where(
                     EvidenceObject.run_id == run.id,
                     EvidenceObject.source_system == "stripe",
                 )
             )).scalars().all())
+
+        if finished.execution_status.value != "COMPLETED":
+            failed_steps = [s for s in steps if s.execution_status.value in ("FAILED", "UNKNOWN")]
+            diag_info = {
+                "run_id": str(run.id),
+                "execution_status": finished.execution_status.value,
+                "verdict": finished.verdict.value,
+                "billing_status": finished.billing_status.value,
+                "failure_classification": finished.failure_classification,
+                "failed_steps": [
+                    {
+                        "step_order": s.step_order,
+                        "step_type": s.step_type,
+                        "status": s.execution_status.value,
+                        "last_error": s.last_error,
+                        "last_error_classification": s.last_error_classification,
+                    }
+                    for s in failed_steps
+                ],
+                "latest_outbox_error": outboxes[-1].last_error if outboxes else None,
+                "attempts_summary": [
+                    {
+                        "step_id": str(a.step_id),
+                        "attempt_number": a.attempt_number,
+                        "status": a.status.value,
+                        "error_classification": a.error_classification,
+                        "error_message": a.error_message,
+                        "details": a.details,
+                    }
+                    for a in attempts if a.status.value in ("FAILED", "UNKNOWN")
+                ],
+            }
+            pytest.fail(f"Stripe integration scenario failed with execution_status={finished.execution_status.value}. Diagnostics: {diag_info}")
+
         return finished, evidence
 
 
