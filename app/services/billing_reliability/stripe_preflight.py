@@ -57,15 +57,17 @@ async def run_preflight(
     try:
         await gateway.retrieve_account()
         report["connectivity"] = "ok"
-    except Exception:
+    except Exception as exc:
         report["connectivity"] = "failed"
+        report["diagnostics"] = _classify_stripe_error(exc)
         return report
 
     try:
         await gateway.list_test_clocks()
         report["test_clock_api_available"] = True
-    except Exception:
+    except Exception as exc:
         report["test_clock_api_available"] = False
+        report["diagnostics"] = _classify_stripe_error(exc)
         return report
 
     if not probe:
@@ -87,8 +89,9 @@ async def run_preflight(
     try:
         await gateway.retrieve_test_clock(clock["id"])
         report["permissions"]["retrieve"] = "ok"
-    except Exception:
+    except Exception as exc:
         report["permissions"]["retrieve"] = "denied_or_failed"
+        report["diagnostics"] = _classify_stripe_error(exc)
         return report
     try:
         target = int(clock.get("frozen_time") or time.time()) + 60
@@ -103,8 +106,9 @@ async def run_preflight(
                 break
             await asyncio.sleep(0.5)
         report["permissions"]["advance"] = "ok"
-    except Exception:
+    except Exception as exc:
         report["permissions"]["advance"] = "denied_or_failed"
+        report["diagnostics"] = _classify_stripe_error(exc)
     return report
 
 

@@ -1,0 +1,21 @@
+async def run_preflight(
+    gateway: StripeBillingGateway | None,
+    *,
+    api_version: str,
+    key_class: str | None,
+    probe: bool = False,
+    probe_timeout_seconds: float = 30.0,
+) -> dict[str, Any]:
+...
+    try:
+        clock = await gateway.create_test_clock(
+            name=f"ariv-preflight-probe-{uuid.uuid4()}",
+            metadata={"ariv_preflight": "1"},
+            idempotency_key=f"ariv-preflight-{uuid.uuid4()}",
+        )
+        report["permissions"]["create"] = "ok"
+    except Exception as exc:
+        report["permissions"]["create"] = "denied_or_failed"
+        diag = _classify_stripe_error(exc)
+        report["diagnostics"] = diag
+        return report
