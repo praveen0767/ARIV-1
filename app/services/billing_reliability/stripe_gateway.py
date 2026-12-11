@@ -280,7 +280,7 @@ class StripeSdkGateway(StripeBillingGateway):
         "RateLimitError": "rate_limit",
         "IdempotencyError": "idempotency",
         "CardError": "card",
-                "StripeError": "stripe",
+        "StripeError": "stripe",
     }
 
     @staticmethod
@@ -321,33 +321,39 @@ class StripeSdkGateway(StripeBillingGateway):
 
     def classify_stripe_error(
         self, exc: Exception,
-    ) -> dict[str, str | int | None]:
+    ) -> dict[str, Any]:
         """Extract safe diagnostic fields from a raised ``stripe`` exception.
 
         Duck-typed on the attributes the SDK exposes (``http_status``,
-        ``request_id``, ``code``, ``error``, ``user_message``, ``param``)
-        so real SDK errors and test doubles classify identically.
-        Secret-shaped text is redacted; the Stripe secret itself is never
-        included. ``None`` is returned for any field that is absent.
+        ``request_id``, ``code``, ``decline_code``, ``error``, ``user_message``,
+        ``param``, ``doc_url``) so real SDK errors and test doubles classify
+        identically. Secret-shaped text is redacted; the Stripe secret itself
+        is never included. ``None`` is returned for any field that is absent.
         """
         code: str | None = None
+        decline_code: str | None = None
         error_type: str | None = None
         error_param: str | None = None
         error_message: str | None = None
+        doc_url: str | None = None
         http_status: int | None = None
         request_id: str | None = None
+        payment_intent_id: str | None = None
+        charge_id: str | None = None
         stripe_exc_class: str = type(exc).__name__
 
-        stripe_attrs = ("http_status", "request_id", "user_message", "code", "error", "param")
+        stripe_attrs = ("http_status", "request_id", "user_message", "code", "decline_code", "error", "param", "doc_url")
         if not any(hasattr(exc, attr) for attr in stripe_attrs):
             return {
                 "stripe_exception_class": stripe_exc_class,
                 "stripe_error_type": error_type,
                 "stripe_error_code": code,
+                "stripe_decline_code": decline_code,
                 "stripe_error_param": error_param,
                 "stripe_http_status": http_status,
                 "stripe_request_id": request_id,
                 "stripe_error_message": error_message,
+                "stripe_doc_url": doc_url,
             }
 
         http_status = getattr(exc, "http_status", None)
@@ -363,9 +369,26 @@ class StripeSdkGateway(StripeBillingGateway):
             error_message = StripeSdkGateway._redact_if_secret(str(error_message))
 
         code = getattr(exc, "code", None)
+        decline_code = getattr(exc, "decline_code", None)
+        doc_url = getattr(exc, "doc_url", None)
         err_obj = getattr(exc, "error", None)
-        if isinstance(err_obj, dict) and err_obj.get("code"):
-            code = err_obj["code"]
+        if isinstance(err_obj, dict):
+            if err_obj.get("code"):
+                code = err_obj["code"]
+            if err_obj.get("decline_code"):
+                decline_code = err_obj["decline_code"]
+            if err_obj.get("doc_url"):
+                doc_url = err_obj["doc_url"]
+            payment_intent = err_obj.get("payment_intent")
+            if isinstance(payment_intent, dict):
+                payment_intent_id = payment_intent.get("id")
+            elif isinstance(payment_intent, str):
+                payment_intent_id = payment_intent
+            charge = err_obj.get("charge")
+            if isinstance(charge, dict):
+                charge_id = charge.get("id")
+            elif isinstance(charge, str):
+                charge_id = charge
 
         error_type = exc.__class__.__name__
         error_param = getattr(exc, "param", None)
@@ -374,10 +397,14 @@ class StripeSdkGateway(StripeBillingGateway):
             "stripe_exception_class": stripe_exc_class,
             "stripe_error_type": error_type,
             "stripe_error_code": code,
+            "stripe_decline_code": decline_code,
             "stripe_error_param": error_param,
             "stripe_http_status": http_status,
             "stripe_request_id": request_id,
             "stripe_error_message": error_message,
+            "stripe_doc_url": doc_url,
+            "stripe_payment_intent_id": payment_intent_id,
+            "stripe_charge_id": charge_id,
         }
 
 
@@ -528,14 +555,21 @@ class StripeSdkGateway(StripeBillingGateway):
             ]
         return items
 
-    async def create_payment_method(self, *, card_number="4242424242424242",
+    async def create_payment_method(self, *, card_number="pm_card_visa",
                                     exp_month=12, exp_year=2034, cvc="123",
                                     metadata=None, idempotency_key=None):
+        # Support tokenized test card identifiers like "pm_card_visa" directly
+        # or fall back to card dictionary if a raw number is supplied.
+        pm_data: dict[str, Any]
+        if card_number.startswith("pm_") or card_number.startswith("tok_"):
+            pm_data = {"payment_method": card_number}
+        else:
+            pm_data = {"card": {"number": card_number, "exp_month": exp_month,
+                                "exp_year": exp_year, "cvc": cvc}}
         return await self._call(
             self._stripe.PaymentMethod.create_async(
                 type="card",
-                card={"number": card_number, "exp_month": exp_month,
-                      "exp_year": exp_year, "cvc": cvc},
+                **pm_data,
                 metadata=metadata or {},
                 **self._opts(idempotency_key),
             ),
