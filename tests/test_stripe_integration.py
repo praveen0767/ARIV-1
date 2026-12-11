@@ -16,7 +16,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.domain.billing_reliability.models import EvidenceObject, RunAttempt, RunOutbox, RunStep, TestRun
-from app.services.billing_reliability.billing_worker import BillingReliabilityWorker
+from app.services.billing_reliability.billing_worker import BillingReliabilityWorker, _redact
 from app.services.billing_reliability.demo_merchant import DemoMerchantApp
 from app.services.billing_reliability.stripe_executor import StripeTestStepExecutor
 from app.services.billing_reliability.stripe_fixtures import ensure_pro_monthly_prices
@@ -66,7 +66,7 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
 
         finished = await load_run(maker, run.id)
         
-        # Enhanced diagnostics capture before teardown
+        # Enhanced diagnostics capture before teardown (using verified model columns)
         async with maker() as session:
             steps = list((await session.execute(
                 select(RunStep).where(RunStep.run_id == run.id).order_by(RunStep.step_order)
@@ -110,7 +110,7 @@ async def _run_real_scenario(monkeypatch, *, amount: int, creation_id: str):
                         "status": a.status.value,
                         "error_classification": a.error_classification,
                         "error_message": a.error_message,
-                        "details": a.details,
+                        "details": _redact(a.details) if a.details else None,
                     }
                     for a in attempts if a.status.value in ("FAILED", "UNKNOWN")
                 ],
