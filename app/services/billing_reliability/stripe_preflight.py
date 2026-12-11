@@ -26,6 +26,15 @@ from app.services.billing_reliability.stripe_gateway import (
 )
 
 
+def _classify_stripe_error(exc: Exception) -> dict[str, Any]:
+    """Safe diagnostic dict for a failed probe call (never contains secrets)."""
+    diagnostics = getattr(exc, "stripe_diagnostics", None)
+    if isinstance(diagnostics, dict):
+        return diagnostics
+    gateway = object.__new__(StripeSdkGateway)
+    return gateway.classify_stripe_error(exc)
+
+
 async def run_preflight(
     gateway: StripeBillingGateway | None,
     *,
@@ -70,8 +79,10 @@ async def run_preflight(
             idempotency_key=f"ariv-preflight-{uuid.uuid4()}",
         )
         report["permissions"]["create"] = "ok"
-    except Exception:
+    except Exception as exc:
         report["permissions"]["create"] = "denied_or_failed"
+        diag = _classify_stripe_error(exc)
+        report["diagnostics"] = diag
         return report
     try:
         await gateway.retrieve_test_clock(clock["id"])
