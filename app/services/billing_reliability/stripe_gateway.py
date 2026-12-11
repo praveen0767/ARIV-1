@@ -160,7 +160,8 @@ class StripeBillingGateway(ABC):
 
     @abstractmethod
     async def create_test_clock(self, *, name: str, metadata: dict | None = None,
-                                idempotency_key: str | None = None) -> dict[str, Any]: ...
+                                idempotency_key: str | None = None,
+                                frozen_time: int | None = None) -> dict[str, Any]: ...
 
     @abstractmethod
     async def retrieve_test_clock(self, clock_id: str) -> dict[str, Any]: ...
@@ -269,6 +270,117 @@ class StripeSdkGateway(StripeBillingGateway):
         self.api_version = stripe.api_version
 
     # -- plumbing ------------------------------------------------------------
+    _STRIPE_ERROR_CLASS_NAMES = {
+        "AuthenticationError": "auth",
+        "InvalidRequestError": "invalid_request",
+        "APIConnectionError": "connection",
+        "APIError": "api",
+        "PermissionError": "permission",
+        "RateLimitError": "rate_limit",
+        "IdempotencyError": "idempotency",
+        "CardError": "card",
+                "StripeError": "stripe",
+    }
+
+    @staticmethod
+    def _is_secret_shaped(value: str) -> bool:
+        """Return True for values that look like Stripe secrets/keys.
+
+        Used only to redact diagnostic text; never logged as the raw value.
+        """
+        if not isinstance(value, str):
+            return False
+        low = value.lower()
+        if low.startswith("sk_test_") or low.startswith("sk_live_"):
+            return True
+        if low.startswith("rk_test_") or low.startswith("rk_live_"):
+            return True
+        if low.startswith("pk_test_") or low.startswith("pk_live_"):
+            return True
+        if low.startswith("whsec_"):
+            return True
+        return False
+
+    _SECRET_TOKEN_RE = re.compile(r"(sk_test_|rk_test_|sk_live_|rk_live_|whsec_)\S*")
+
+    @staticmethod
+    def _redact_if_secret(value: str) -> str:
+        """Redact secret-shaped tokens anywhere in diagnostic text.
+
+        Keeps the recognizable prefix (``sk_test_``/``whsec_``/…) and
+        replaces the credential tail with ``…(redacted)``. Publishable
+        ``pk_…`` keys are not secrets and are left alone. Kept as a static
+        method so the diagnostic path can still redact even when called
+        with a sentinel instance that has no bound helpers.
+        """
+        if not isinstance(value, str):
+            return value
+        return StripeSdkGateway._SECRET_TOKEN_RE.sub(r"\1…(redacted)", value)
+
+
+    def classify_stripe_error(
+        self, exc: Exception,
+    ) -> dict[str, str | int | None]:
+        """Extract safe diagnostic fields from a raised ``stripe`` exception.
+
+        Duck-typed on the attributes the SDK exposes (``http_status``,
+        ``request_id``, ``code``, ``error``, ``user_message``, ``param``)
+        so real SDK errors and test doubles classify identically.
+        Secret-shaped text is redacted; the Stripe secret itself is never
+        included. ``None`` is returned for any field that is absent.
+        """
+        code: str | None = None
+        error_type: str | None = None
+        error_param: str | None = None
+        error_message: str | None = None
+        http_status: int | None = None
+        request_id: str | None = None
+        stripe_exc_class: str = type(exc).__name__
+
+        stripe_attrs = ("http_status", "request_id", "user_message", "code", "error", "param")
+        if not any(hasattr(exc, attr) for attr in stripe_attrs):
+            return {
+                "stripe_exception_class": stripe_exc_class,
+                "stripe_error_type": error_type,
+                "stripe_error_code": code,
+                "stripe_error_param": error_param,
+                "stripe_http_status": http_status,
+                "stripe_request_id": request_id,
+                "stripe_error_message": error_message,
+            }
+
+        http_status = getattr(exc, "http_status", None)
+        request_id = getattr(exc, "request_id", None)
+        if request_id is None:
+            headers = getattr(exc, "headers", None) or {}
+            if isinstance(headers, dict):
+                request_id = headers.get("request-id")
+        error_message = getattr(exc, "user_message", None)
+        if error_message is None:
+            error_message = getattr(exc, "message", None) or str(exc)
+        if error_message is not None:
+            error_message = StripeSdkGateway._redact_if_secret(str(error_message))
+
+        code = getattr(exc, "code", None)
+        err_obj = getattr(exc, "error", None)
+        if isinstance(err_obj, dict) and err_obj.get("code"):
+            code = err_obj["code"]
+
+        error_type = exc.__class__.__name__
+        error_param = getattr(exc, "param", None)
+
+        return {
+            "stripe_exception_class": stripe_exc_class,
+            "stripe_error_type": error_type,
+            "stripe_error_code": code,
+            "stripe_error_param": error_param,
+            "stripe_http_status": http_status,
+            "stripe_request_id": request_id,
+            "stripe_error_message": error_message,
+        }
+
+
+
     def _map_error(self, exc: Exception, *, mutation: bool) -> StripeGatewayError:
         stripe = self._stripe
         errors = getattr(stripe, "error", None) or getattr(stripe, "_error", None)
@@ -279,16 +391,25 @@ class StripeSdkGateway(StripeBillingGateway):
             ) if cls is not None
         )
         if ambiguous_types and isinstance(exc, ambiguous_types):
-            if mutation:
-                return StripeAmbiguousOutcome(
+            mapped: StripeGatewayError = (
+                StripeAmbiguousOutcome(
                     f"Stripe mutation outcome is ambiguous ({type(exc).__name__})"
                 )
-            return StripeApiFailure(f"Stripe read failed ({type(exc).__name__})")
-        if errors is not None:
-            auth = getattr(errors, "AuthenticationError", None)
-            if auth is not None and isinstance(exc, auth):
-                return StripeApiFailure("Stripe authentication failed (check sandbox key/permissions)")
-        return StripeApiFailure(f"Stripe API failure ({type(exc).__name__})")
+                if mutation
+                else StripeApiFailure(f"Stripe read failed ({type(exc).__name__})")
+            )
+        elif errors is not None and isinstance(
+            exc, getattr(errors, "AuthenticationError", type(None)) or ()
+        ):
+            mapped = StripeApiFailure("Stripe authentication failed (check sandbox key/permissions)")
+        else:
+            mapped = StripeApiFailure(f"Stripe API failure ({type(exc).__name__})")
+        # Preserve safe classified diagnostics (redacted) for preflight/reporting.
+        try:
+            mapped.stripe_diagnostics = self.classify_stripe_error(exc)  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        return mapped
 
     async def _call(self, coro, *, mutation: bool) -> dict[str, Any]:
         try:
@@ -316,9 +437,9 @@ class StripeSdkGateway(StripeBillingGateway):
             starting_after = data[-1].id
         return items
 
-    @staticmethod
-    def _opts(idempotency_key: str | None) -> dict[str, Any]:
+    def _opts(self, idempotency_key: str | None) -> dict[str, Any]:
         return {"idempotency_key": idempotency_key} if idempotency_key else {}
+
 
     # -- account / preflight ---------------------------------------------------
     async def retrieve_account(self) -> dict[str, Any]:
@@ -327,11 +448,22 @@ class StripeSdkGateway(StripeBillingGateway):
         )
 
     # -- test clocks -------------------------------------------------------------
-    async def create_test_clock(self, *, name, metadata=None, idempotency_key=None):
+    async def create_test_clock(self, *, name, metadata=None, idempotency_key=None,
+                                frozen_time=None):
         # Official endpoint: POST /v1/test_helpers/test_clocks
+        # NOTE (live-verified): the Test Clock create endpoint rejects a
+        # `metadata` parameter (400 parameter_unknown) and requires
+        # `frozen_time`. The deterministic clock `name` (embedding the run
+        # UUID) is the adoption identity; `metadata` is accepted by the
+        # gateway interface for fake/other implementations but deliberately
+        # not forwarded to Stripe.
+        import time as _time
+
         return await self._call(
             self._stripe.test_helpers.TestClock.create_async(
-                name=name, metadata=metadata or {}, **self._opts(idempotency_key),
+                name=name,
+                frozen_time=int(frozen_time or _time.time()),
+                **self._opts(idempotency_key),
             ),
             mutation=True,
         )
