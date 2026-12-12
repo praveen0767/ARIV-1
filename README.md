@@ -1,1014 +1,638 @@
 <div align="center">
 
-<img src="./logo.png" alt="ARIV Logo" width="140"/>
+<img src="./logo.png" alt="ARIV logo" width="132" />
 
-# ARIV — Agentic Revenue Recovery for Razorpay
+# ARIV — Revenue Assurance & Recovery for Stripe
 
-<img src="https://img.shields.io/badge/Razorpay-Test%20Mode-0f172a?style=for-the-badge" alt="Razorpay Test Mode"/>
-<img src="https://img.shields.io/badge/FastAPI-Python-0f172a?style=for-the-badge&logo=fastapi" alt="FastAPI"/>
-<img src="https://img.shields.io/badge/PostgreSQL-Database-2563eb?style=for-the-badge&logo=postgresql" alt="PostgreSQL"/>
-<img src="https://img.shields.io/badge/Redis-Coordination-dc2626?style=for-the-badge" alt="Redis"/>
-<img src="https://img.shields.io/badge/Qdrant-Semantic%20Memory-7c3aed?style=for-the-badge" alt="Qdrant"/>
-<img src="https://img.shields.io/badge/MCP-Tool%20Runtime-0f766e?style=for-the-badge" alt="MCP Tool Runtime"/>
-<img src="https://img.shields.io/badge/Docker-Compose-2563eb?style=for-the-badge&logo=docker" alt="Docker"/>
-<img src="https://img.shields.io/badge/Next.js-React-374151?style=for-the-badge&logo=next.js" alt="Next.js"/>
+**Recover what went unpaid. Find what was billed incorrectly. Make every adjustment auditable.**
 
-**Detect → Diagnose → Retrieve → Propose → Rank → Authorize → Execute → Verify → Attribute → Measure**
+![Stripe](https://img.shields.io/badge/Stripe-Billing%20%26%20Sandbox-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Authoritative%20Ledger-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Coordination-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-Context%20Retrieval-7B42BC?style=for-the-badge)
+![MCP](https://img.shields.io/badge/MCP-Governed%20Tool%20Runtime-087F70?style=for-the-badge)
+![Next.js](https://img.shields.io/badge/Next.js-Operator%20Console-111827?style=for-the-badge&logo=next.js&logoColor=white)
 
-**ARIV is an agentic revenue-recovery control plane for Razorpay.**
+**Detect → Diagnose → Decide → Govern → Recover → Reconcile → Discover Credits → Measure → Bill**
 
 </div>
 
 ---
 
-## 🏆 Buildathon Submission
+## 1. What is ARIV?
 
-**Problem:** Recover failed payments intelligently instead of blindly retrying everything.
+ARIV is a **revenue assurance and recovery control plane for subscription businesses using Stripe**.
 
-ARIV turns a failed payment into a governed recovery workflow:
+Subscription businesses lose money in two directions:
 
-```text
-Failure
-  ↓
-Diagnose
-  ↓
-Retrieve Context
-  ↓
-AI Proposal
-  ↓
-Economic Ranking
-  ↓
-Policy Authorization
-  ↓
-Durable Execution
-  ↓
-Razorpay Confirmation
-  ↓
-Attribution
-  ↓
-Measurement
-```
+1. **Under-collection:** recurring invoices fail, payment methods need attention, or recovery actions are poorly coordinated.
+2. **Billing leakage and customer overcharging:** invoices can diverge from an agreed contract because of incorrect quantities, proration, discounts, credits or renewal terms.
 
-### Implemented
+ARIV brings these problems into one operational workflow. It helps teams investigate failed payments, evaluate governed recovery actions, compare expected billing terms with observed invoice evidence, identify potential missing or misapplied credits, and preserve an audit trail for every financial outcome.
 
-- ✅ Real Razorpay Test API integration
-- ✅ Deterministic financial safety — AI proposes; `PolicyEngine` authorizes
-- ✅ No single AI component can independently move money
-- ✅ Real MCP / Tool Runtime with `MCPToolGateway`
-- ✅ 302 tests passing, 0 failed
-- ✅ 100% decision coverage in both reported Test-Mode benchmark cohorts
-- ✅ Honest recovery accounting — benchmark cohorts report **0 verified recoveries**
-- ✅ Separate provider-confirmed customer recovery demonstrated in Razorpay Test Mode
-- ✅ Economic optimization through ENR ranking
-- ✅ Systemic / route-aware recovery intelligence
-- ✅ Durable execution with transactional outbox and worker leases
-- ✅ Attribution only after provider confirmation
-- ✅ Tenant-isolated semantic recovery memory
-- ✅ ASK ARIV conversational recovery control
-- ✅ Structured operational auditability
+ARIV is not a payment processor and does not replace Stripe Billing. Stripe remains the payment and billing system of record. ARIV provides the intelligence, controls, evidence and workflow around it.
 
-> **AI reasons. Economic logic ranks. PolicyEngine authorizes. MCPToolGateway controls tools. Infrastructure executes. Razorpay confirms. Attribution measures.**
+### The product in one sentence
+
+> **ARIV protects subscription revenue by coordinating payment recovery and finding billing discrepancies or credit opportunities—with every financial action tied to evidence and policy.**
+
+### Who is it for?
+
+| Audience | Problem ARIV addresses |
+|---|---|
+| SaaS founders and operators | Failed renewals, avoidable churn and limited visibility into subscription revenue leakage. |
+| Revenue Operations teams | Recovery queues, attribution, operational prioritisation and measurable outcomes. |
+| Billing and Finance teams | Contract-versus-invoice discrepancies, missed credits, proration issues and adjustments that need audit evidence. |
+| Billing and Platform Engineering teams | Reliable event processing, idempotency, reconciliation, tenant isolation and controlled financial operations. |
+
+**Initial customer profile:** globally operating, Stripe-based SaaS and subscription businesses that need both recovery operations and stronger billing controls.
 
 ---
 
-## 💡 What ARIV Does
+## 2. One product, three connected capabilities
 
-A failed payment is not automatically a retry candidate.
+ARIV is organised around one financial lifecycle rather than separate point solutions.
 
-ARIV evaluates the failure, gathers context, proposes recovery actions, ranks them economically, applies deterministic policy controls, executes approved actions, and waits for provider confirmation before counting recovered revenue.
+### A. Revenue Recovery Intelligence
+
+When a subscription payment fails, ARIV is designed to:
+
+- Ingest and normalise billing failure events.
+- Associate events with the relevant customer, invoice and recovery case.
+- Classify the failure and distinguish retryable failures from customer-action, payment-method, provider or non-retriable issues.
+- Retrieve relevant operational context and prior cases.
+- Generate recovery proposals and rank eligible actions economically.
+- Apply deterministic policy and execution controls before a financial operation.
+- Wait for provider confirmation before recording a recovered payment.
+- Attribute the outcome to the relevant recovery action and preserve evidence.
+
+A retry, payment-link creation or successful API response is **not** itself recovered revenue.
+
+### B. Billing Assurance & Credit Discovery
+
+ARIV compares an approved billing contract and expected billing behaviour with the invoice and subscription evidence observed from Stripe.
+
+The workflow is designed to identify discrepancies such as:
+
+- A billed amount that does not match the approved contract.
+- Unexpected or incorrect proration.
+- Incorrect subscription quantities or price/plan changes.
+- Discounts or credits that appear to be missing, expired or incorrectly applied.
+- Invoice line items that need review against the contract and billing period.
+- A potential customer credit or invoice adjustment that requires an operator decision.
+
+A finding is an **evidence-backed candidate**, not automatic permission to change an invoice. The proposed action, source invoice, contract version, amount, currency and approval state should remain linked in the audit trail.
+
+Where the Stripe integration and invoice lifecycle permit it, an approved adjustment can be implemented using the appropriate Stripe billing primitive, such as a credit note or customer balance adjustment. ARIV must not silently rewrite a finalised invoice or apply a credit without the required authorisation.
+
+### C. Outcome-Based ARIV Billing
+
+ARIV can use Stripe Billing Meters to calculate its own usage-based performance fee from eligible, verified recovery outcomes.
+
+The current proposed commercial model combines:
+
+- A predictable monthly platform subscription.
+- A graduated performance fee on eligible recovered revenue.
+- A transparent cap on the performance component.
+
+**Credit discovery is included as a billing-assurance capability in this product model; the current recovery meter is not a meter for the face value of credits found or issued.** This avoids incentivising unnecessary customer credits. Any future fee for invoice audit volume or credit discovery would require a separate, explicit rate card and usage definition.
+
+---
+
+## 3. How the product works
+
+### Recovery workflow
 
 ```text
-Razorpay Failure
-      ↓
-Webhook Verification
-      ↓
-ProviderEvent Persistence
-      ↓
-Recovery Case
-      ↓
-Failure + Systemic Route Intelligence
-      ↓
-Decision Context + Qdrant Memory
-      ↓
-AI / Agentic Proposal
-      ↓
-Candidate Generation
-      ↓
-Economic Optimization (ENR)
-      ↓
+Stripe billing/payment event
+          │
+          ▼
+Webhook / event ingestion
+          │
+          ▼
+Normalisation + deduplication
+          │
+          ▼
+Recovery case + failure diagnosis
+          │
+          ▼
+Context retrieval + AI proposal
+          │
+          ▼
+Economic ranking (ENR)
+          │
+          ▼
 Deterministic PolicyEngine
-      ↓
-MCPToolGateway
-      ↓
-ExecutionControl
-      ↓
-Transactional Outbox
-      ↓
-Execution Worker
-      ↓
-Razorpay Adapter
-      ↓
-Razorpay
-      ↓
-Provider Reconciliation
-      ↓
-Recovery Outcome
-      ↓
-Attribution + Measurement
-      ↓
-Knowledge Outbox
-      ↓
-Qdrant Semantic Memory
+          │
+          ▼
+MCP / tool capability controls
+          │
+          ▼
+Transactional execution outbox
+          │
+          ▼
+Worker + provider execution
+          │
+          ▼
+Stripe/provider reconciliation
+          │
+          ▼
+RecoveryOutcome + attribution evidence
+          │
+          ▼
+Eligible usage ledger → Stripe Billing Meter
 ```
 
-### The key invariant
+### Billing assurance and credit-discovery workflow
 
 ```text
-Action Success
-      ≠
-Payment Success
-      ≠
-Attributed Recovery
+Approved billing contract + version
+                │
+                ▼
+       Scenario compilation
+                │
+                ▼
+    Stripe subscription / invoice evidence
+                │
+                ▼
+       Expected vs observed comparison
+                │
+                ▼
+       Variance / credit candidate
+                │
+                ▼
+     Evidence + policy + human review
+                │
+                ▼
+   Approved Stripe billing adjustment
+                │
+                ▼
+       Reconciliation + audit record
 ```
 
-Revenue is counted only after provider-confirmed payment and recovery attribution.
+The existing Billing Reliability subsystem provides contract definitions, versioned scenarios, durable runs, Stripe Test Clock execution and evidence/reconciliation components. A Test Clock simulation proves behaviour in a Stripe sandbox; it is not by itself proof that a live merchant invoice has been continuously monitored or that a production credit has been issued.
+
+### The core financial invariant
+
+```text
+Action attempted
+      ≠
+Payment succeeded
+      ≠
+Recovery attributed
+      ≠
+Incremental recovery proven
+```
+
+ARIV keeps these states separate. Provider-confirmed, action-attributed recovery can be recorded as such. It must not be described as statistically incremental recovery unless a valid baseline or controlled experiment establishes the lift.
 
 ---
 
-## 🏗️ Architecture
-
-<p align="center">
-  <img
-    src="./docs/architecture/ariv-architecture.png"
-    alt="ARIV Architecture — Agentic Revenue Recovery Control Plane"
-    width="100%"
-  />
-</p>
-
-> **Control-plane invariant:** AI proposes → Economic Optimizer ranks → PolicyEngine authorizes → MCPToolGateway controls tools → ExecutionControl validates → Outbox persists → Worker executes → Razorpay confirms → ARIV attributes and measures.
-
-<details>
-<summary>View detailed implementation architecture</summary>
+## 4. Architecture
 
 ```mermaid
 flowchart TB
-
-    %% ============================================================
-    %% 01 · INGEST & CASE
-    %% ============================================================
-
-    subgraph ING["01 · INGEST & CASE"]
-        direction LR
-
-        A["Razorpay Events"]
-        B["Webhook Verification"]
-        C["ProviderEvent Persistence<br/>Authoritative Raw Event"]
-        D["Recovery Case<br/>Gap Matrix + SLA"]
-
-        A --> B
-        B --> C
-        C --> D
+    subgraph INPUTS[STRIPE INPUTS]
+        WH[Stripe events / webhooks]
+        INV[Subscriptions, invoices and invoice lines]
+        CLK[Test Clocks and sandbox lifecycle]
+        CONTRACT[Approved billing contracts]
     end
 
-
-    %% ============================================================
-    %% 02 · INTELLIGENCE & MEMORY
-    %% ============================================================
-
-    subgraph INT["02 · INTELLIGENCE & MEMORY"]
-        direction LR
-
-        E["Failure Intelligence"]
-        F["Systemic Route Intelligence"]
-        G["Decision Context"]
-        H[("Qdrant Semantic Memory")]
-
-        D --> E
-        D --> F
-        E --> G
-        F --> G
-        H -. "semantic precedents" .-> G
+    subgraph RECOVERY[REVENUE RECOVERY]
+        ING[Verified event ingestion]
+        CASE[Recovery cases and failure classification]
+        CTX[Decision context and historical retrieval]
+        AI[AI / agentic proposal]
+        ECON[Economic Optimizer - ENR]
+        POLICY[Deterministic PolicyEngine]
+        MCP[MCP Tool Gateway and validation]
+        OUT[Recovery execution outbox]
+        WORKER[Execution worker]
+        PROVIDER[Provider adapter / reconciliation]
+        OUTCOME[Provider-confirmed RecoveryOutcome]
+        ATTR[Attribution and measurement]
     end
 
-
-    %% ============================================================
-    %% 03 · DECISION & ECONOMICS
-    %% ============================================================
-
-    subgraph DEC["03 · DECISION & ECONOMICS"]
-        direction LR
-
-        I["AI / Agentic Decision Engine"]
-        J["Typed Decision Proposal"]
-        K["Candidate Generator"]
-        L["Economic Optimizer · ENR"]
-
-        G --> I
-        I --> J
-        J --> K
-        K --> L
+    subgraph ASSURANCE[BILLING ASSURANCE & CREDIT DISCOVERY]
+        COMPILE[Contract and scenario compiler]
+        RUN[Durable billing run]
+        COMPARE[Expected vs observed invoice comparison]
+        FIND[Discrepancy and credit candidate]
+        REVIEW[Evidence, policy and operator approval]
+        ADJUST[Approved billing adjustment]
     end
 
-
-    %% ============================================================
-    %% 04 · POLICY + MCP CONTROL
-    %% ============================================================
-
-    subgraph AUTH["04 · POLICY + MCP CONTROL"]
-        direction TB
-
-        M["Deterministic PolicyEngine"]
-
-        subgraph MCP["MCP / TOOL CONTROL RUNTIME"]
-            direction LR
-
-            N["MCPToolGateway"]
-            O["Tool Registry"]
-            P["Schema + Capability Validation"]
-            Q["Tenant / Case Ownership"]
-            R["Server-Side Risk Classification"]
-            S["ExecutionControl"]
-
-            N --> O
-            O --> P
-            P --> Q
-            Q --> R
-            R --> S
-        end
-
-        STOP["STOP_RECOVERY"]
-
-        L --> M
-        M -->|APPROVED| N
-        M -->|REJECTED| STOP
+    subgraph MONETIZATION[ARIV USAGE BILLING]
+        ELIGIBLE[Eligibility validation]
+        LEDGER[PostgreSQL recovery usage ledger]
+        UOUT[Durable usage outbox]
+        METER[Stripe Billing Meter Event]
+        ARIVINVOICE[ARIV customer invoice]
     end
 
-
-    %% ============================================================
-    %% 05 · DURABLE EXECUTION
-    %% ============================================================
-
-    subgraph EXEC["05 · DURABLE EXECUTION"]
-        direction LR
-
-        T["Transactional Outbox"]
-        U["18-Point Preflight Gate"]
-        V["Execution Worker"]
-        W["Razorpay Adapter"]
-
-        S --> T
-        T --> U
-        U --> V
-        V --> W
+    subgraph PLATFORM[PLATFORM SERVICES]
+        PG[(PostgreSQL - source of truth)]
+        REDIS[(Redis - coordination)]
+        QDRANT[(Qdrant - contextual retrieval)]
+        UI[Next.js operator console]
     end
 
-
-    %% ============================================================
-    %% 06 · PROVIDER TRUTH
-    %% ============================================================
-
-    subgraph VERIFY["06 · PROVIDER TRUTH"]
-        direction LR
-
-        X["Razorpay API"]
-        Y["Provider Reconciliation"]
-        Z["Recovery Outcome"]
-
-        W --> X
-        X --> Y
-        Y --> Z
-    end
-
-
-    %% ============================================================
-    %% 07 · ATTRIBUTION + MEASUREMENT
-    %% ============================================================
-
-    subgraph MEAS["07 · ATTRIBUTION + MEASUREMENT"]
-        direction LR
-
-        AA["Recovery Attribution"]
-        AB["Recovery Measurement"]
-        AC["Knowledge Outbox"]
-
-        Z --> AA
-        AA --> AB
-        AB --> AC
-    end
-
-
-    %% ============================================================
-    %% 08 · OPERATOR EXPERIENCE
-    %% ============================================================
-
-    subgraph OPS["08 · OPERATOR EXPERIENCE"]
-        direction LR
-
-        AD["Operator Dashboard"]
-        AE["ASK ARIV"]
-        AF["Telegram Alerts"]
-
-        AB -.-> AD
-        AD <--> AE
-        AB -.-> AF
-        AE -. "authorized tool request" .-> N
-    end
-
-
-    %% ============================================================
-    %% INFRASTRUCTURE
-    %% ============================================================
-
-    PG[("PostgreSQL<br/>Authoritative Operational State")]
-    RD[("Redis<br/>Queue / Coordination")]
-
-    C -.-> PG
-    D -.-> PG
-    T -.-> PG
-    Z -.-> PG
-    AB -.-> PG
-    AC -.-> PG
-
-    T -.-> RD
-    V -.-> RD
-
-    %% ============================================================
-    %% SEMANTIC MEMORY + LEARNING
-    %% ============================================================
-
-    AB -. "verified outcome memory" .-> H
-    Z -. "learning signal" .-> L
-    AC -. "durable indexing" .-> H
-
-
-    %% ============================================================
-    %% STYLING
-    %% ============================================================
-
-    classDef provider fill:#3B3518,stroke:#E0B93F,color:#FFF4C2,stroke-width:2px;
-    classDef ingest fill:#172B45,stroke:#5B9BFF,color:#DCEBFF,stroke-width:2px;
-    classDef intelligence fill:#20264A,stroke:#7F8CFF,color:#E8ECFF,stroke-width:2px;
-    classDef memory fill:#452538,stroke:#E08AA5,color:#FFE8F0,stroke-width:2px;
-    classDef ai fill:#30244C,stroke:#A88BE8,color:#F1E9FF,stroke-width:2px;
-    classDef economics fill:#49371E,stroke:#D9A65A,color:#FFF0D2,stroke-width:3px;
-    classDef policy fill:#193D2B,stroke:#68C28A,color:#DDF8E7,stroke-width:3px;
-    classDef mcp fill:#123A39,stroke:#38D2C0,color:#D9FFF9,stroke-width:3px;
-    classDef execution fill:#163D3A,stroke:#59BDB1,color:#D9F8F4,stroke-width:2px;
-    classDef outcome fill:#1B4228,stroke:#6BC982,color:#DDF9E2,stroke-width:3px;
-    classDef measurement fill:#2C2850,stroke:#9889DE,color:#EEE9FF,stroke-width:2px;
-    classDef operator fill:#303238,stroke:#9298A5,color:#F0F2F5,stroke-width:2px;
-    classDef database fill:#1C2E3D,stroke:#6897BB,color:#D9E8F5,stroke-width:2.5px;
-    classDef redis fill:#4A2022,stroke:#E05A5A,color:#FFE3E3,stroke-width:2.5px;
-    classDef stop fill:#4A2022,stroke:#E05A5A,color:#FFE3E3,stroke-width:2.5px;
-
-    class A,X provider;
-    class B,C ingest;
-    class D,E,F,G intelligence;
-    class H,AC memory;
-    class I,J ai;
-    class K,L economics;
-    class M policy;
-    class N,O,P,Q,R,S mcp;
-    class STOP stop;
-    class T,U,V,W execution;
-    class Y,Z outcome;
-    class AA,AB measurement;
-    class AD,AE,AF operator;
-    class PG database;
-    class RD redis;
-
+    WH --> ING --> CASE --> CTX --> AI --> ECON --> POLICY --> MCP --> OUT --> WORKER --> PROVIDER --> OUTCOME --> ATTR
+    CONTRACT --> COMPILE --> RUN
+    CLK --> RUN
+    INV --> COMPARE
+    RUN --> COMPARE --> FIND --> REVIEW --> ADJUST
+    ATTR --> ELIGIBLE --> LEDGER --> UOUT --> METER --> ARIVINVOICE
+    CASE -.-> PG
+    OUT -.-> PG
+    OUTCOME -.-> PG
+    RUN -.-> PG
+    LEDGER -.-> PG
+    UOUT -.-> PG
+    WORKER -.-> REDIS
+    CTX -.-> QDRANT
+    ATTR -.-> UI
+    FIND -.-> UI
+    RUN -.-> UI
+    METER -.-> UI
 ```
 
-</details>
+### Architectural boundaries
 
-### MCP / Tool Control
+| Component | Authority |
+|---|---|
+| PostgreSQL | Operational records, contracts, recovery outcomes, evidence references, usage ledger and outbox state. |
+| Stripe | Provider-side billing objects, invoices, payment status, test clocks and ARIV's own usage-based invoicing. |
+| Redis | Coordination and runtime support; not the financial source of truth. |
+| Qdrant | Contextual and semantic retrieval; never the authority for money movement or billable amounts. |
+| AI / LLM | Diagnosis and proposals only. It cannot authorise or directly perform a financial operation. |
+| PolicyEngine | Deterministic authorisation and risk constraints. |
+| Outbox workers | Durable, retryable execution/reporting with idempotent operation identities. |
 
-The MCP layer is a **real application runtime**, not an unrestricted model-to-provider bridge.
+### Decisioning model
 
-The runtime enforces:
-
-```text
-Tool Request
-    ↓
-MCPToolRegistry
-    ↓
-Input Schema Validation
-    ↓
-Tenant / Case Ownership
-    ↓
-Server-Side Risk Classification
-    ↓
-PolicyEngine Revalidation
-    ↓
-ExecutionControl
-    ↓
-Transactional Outbox
-    ↓
-Durable Worker
-
-```
-
-Financial operations remain behind deterministic execution controls.
-
----
-
-## 🤖 Decisioning
-
-ARIV separates reasoning, economics, authorization, execution, and provider truth.
+ARIV separates reasoning, financial ranking, authorisation and execution.
 
 | Layer | Responsibility |
 |---|---|
-| **AI / Agentic** | Diagnose failure, retrieve context, propose candidates |
-| **Economic Optimizer** | Rank candidates using Expected Net Recovery (ENR) |
-| **PolicyEngine** | Deterministic financial authorization & domain safety |
-| **MCPToolGateway** | Tool registry → schema validation → tenant isolation → server-side risk classification → policy revalidation → execution control |
-| **Outbox + Worker** | `OutboxService.create_authorized_action` + `ExecutionWorker.process_outbox_item` |
-| **Razorpay** | Provider execution + confirmation |
-| **Attribution** | Exact ledger linkage & recovery measurement |
-| **Semantic Memory** | Qdrant vector memory + closed-loop learning |
+| AI / agentic reasoning | Diagnose failures, retrieve context and suggest candidate actions. |
+| Economic Optimizer | Rank eligible actions using expected net recovery (ENR). |
+| PolicyEngine | Deterministically approve, reject or require human review. |
+| MCPToolGateway | Validate tool schema, capability, tenant/case ownership and risk. |
+| ExecutionControl | Validate runtime constraints before execution. |
+| Outbox + worker | Persist and execute authorised operations safely. |
+| Provider reconciliation | Establish provider truth before an outcome is marked recovered. |
+| Attribution | Link a verified outcome to an action and preserve provenance. |
 
-### Expected Net Recovery
+A useful decisioning objective is:
 
 ```text
-ENR = P(recovery) × amount − cost − risk
+ENR = P(recovery) × recoverable_amount − execution_cost − expected_risk
 ```
 
-AI confidence is **not** treated as recovery probability, and AI cannot bypass `PolicyEngine`.
+The probability estimate must come from a documented source or model. LLM confidence is not a substitute for a calibrated recovery probability.
 
 ---
 
-# 🧪 Verified Test-Mode Evidence
+## 5. Stripe integration
 
-ARIV was evaluated using **real Razorpay Test Mode**, because a student project does not operate on a production merchant payment stream.
+Stripe is the billing and sandbox integration target for the current product direction.
 
-The evaluation therefore separates three kinds of evidence:
+### Stripe Billing Reliability
 
-```text
-1. Pipeline / decision validation
-       ↓
-2. Real provider execution validation
-       ↓
-3. Complete customer-paid recovery validation
-```
+The repository contains a Stripe billing-reliability subsystem with:
 
-This distinction is intentional.
+- Versioned billing contracts and scenarios.
+- Scenario compilation into a deterministic plan.
+- Durable billing runs and run outbox commands.
+- A Stripe gateway using the official Python SDK.
+- Test Clock, customer, payment-method, subscription and invoice operations.
+- Evidence snapshots and reconciliation logic.
+- Explicit sandbox-key validation and live-mode rejection in the Stripe gateway.
 
-> **No production-money recovery rate is claimed. No benchmark action is counted as recovered revenue unless Razorpay confirms the payment and ARIV attributes it.**
+The executor is designed to run the compiled billing scenario against a Stripe sandbox and persist observed evidence for comparison with the approved contract.
 
----
+### Stripe recovery event model
 
-## Benchmark A — Execution Scale
+The intended Stripe recovery integration should normalise relevant events such as:
 
-**25 cases · ₹35,232.60 at risk**
+- `invoice.payment_failed`
+- `invoice.payment_action_required`
+- `invoice.paid`
+- `invoice.payment_succeeded`
+- `payment_intent.payment_failed`
+- `payment_intent.succeeded`
+- `customer.subscription.updated`
+- `payment_method.attached`
 
-| Metric | Result |
-|---|---:|
-| Cases decisioned | **25 / 25 (100%)** |
-| Policy evaluations / approvals | **25 / 25** |
-| Execution attempts | **25** |
-| Provider payment-link actions | **24 / 25** |
-| Real Razorpay failures | **1** (`RATE_LIMIT_EXCEEDED`) |
-| Verified recoveries | **0** |
-| Attributed recoveries | **0** |
-| Revenue recovered | **₹0** |
-| Recovery rate | **0%** |
+Webhook processing should verify the raw request body, persist a unique provider event identity, acknowledge only after durable acceptance, and process through a retryable worker. Invoice and PaymentIntent events must be correlated to avoid duplicate recovery cases or duplicate financial outcomes.
 
-### What this benchmark proves
+**Implementation status:** the repository's recovery domain and orchestration are reusable, but the Stripe-native merchant recovery webhook and provider execution path must be verified before describing the full recovery lifecycle as Stripe-native. The existing Stripe Billing Reliability/Test Clock path is a separate capability and must not be presented as a completed merchant recovery adapter.
 
-The cohort validates the production-shaped recovery pipeline from:
+### Stripe usage-based billing
 
-```text
-Razorpay Failure
-    ↓
-Decision
-    ↓
-Policy
-    ↓
-Execution
-    ↓
-Provider Interaction
-```
+The recovery monetization path uses a separate usage ledger and outbox. The intended meter configuration is:
 
-It does **not** claim customer-completed recovery for all generated actions.
-
----
-
-## Benchmark B — Scenario Diversity
-
-**18 cases · ₹145,400 at risk**
-
-| Metric | Result |
-|---|---:|
-| Cases decisioned | **18 / 18 (100%)** |
-| `RETRY_NOW` | **4** |
-| `GENERATE_PAYMENT_LINK` | **5** |
-| `STOP_RECOVERY` | **9** |
-| Policy approved / review | **16 / 2** |
-| `FULL_AUTO` / `HUMAN_APPROVAL` | **16 / 2** |
-| Execution attempts | **5** |
-| Provider actions completed | **5 / 5** |
-| Execution failures | **0** |
-| Human escalations | **2** |
-| Verified recoveries | **0** |
-| Attributed recoveries | **0** |
-| Revenue recovered | **₹0** |
-| Recovery rate | **0%** |
-
-### Why 0% recovery?
-
-The benchmark cohorts primarily exercised:
-
-```text
-Failure
-  ↓
-Decision
-  ↓
-Policy
-  ↓
-Execution
-```
-
-They did not include customers subsequently completing every generated recovery link.
-
-Therefore:
-
-```text
-Action created ≠ Revenue recovered
-```
-
-ARIV reports **0 verified recoveries** instead of converting successful action execution into a financial outcome.
-
-That is a measurement boundary, not a fabricated success metric.
-
----
-
-# ✅ Real Provider-Confirmed Recovery
-
-Separate from the benchmark denominators, ARIV demonstrated a complete customer-paid recovery in Razorpay Test Mode.
-
-```text
-Payment Failure
-      ↓
-Recovery Case
-      ↓
-Recovery Decision
-      ↓
-Policy Approval
-      ↓
-Recovery Action
-      ↓
-Customer Payment
-      ↓
-Razorpay Confirmation
-      ↓
-RECOVERED
-      ↓
-ACTION_ATTRIBUTED
-      ↓
-Measurement
-      ↓
-Telegram
-```
-
-The recovery produced a real provider-confirmed outcome of:
-
-**₹100 recovered**
-
-with:
-
-```text
-Case: ec60fb5d
-Outcome: RECOVERED
-Attribution: ACTION_ATTRIBUTED
-```
-
-This is intentionally reported **separately from the benchmark cohorts**.
-
-It proves the complete end-to-end recovery path:
-
-```text
-Failure → Decision → Action → Customer Payment → Provider Confirmation → Attribution
-```
-
-It is **not presented as a statistically significant recovery-rate experiment**.
-
----
-
-# 🧮 Offline Ablation
-
-The repository also contains an offline modeled ablation using:
-
-**10 seeds × 10,000 synthetic cases**
-
-| Comparison | Result |
+| Setting | Value |
 |---|---|
-| Economic vs Rules | **Economic strategy wins** |
-| AI + Economic vs Economic | AI did **not** improve modeled net recovery |
-| + Qdrant vs AI + Economic | Qdrant did **not** improve modeled net recovery |
-| + Systemic / Route Intelligence | **Improved modeled result** |
-| Full Stack vs Economic | Full stack did **not** outperform Economic |
+| Meter display name | `ARIV Recovered Revenue` |
+| Event name | `ariv_recovered_usd` |
+| Aggregation | `sum` |
+| Customer payload key | `stripe_customer_id` |
+| Usage payload key | `value` |
+| Usage unit | USD dollars of eligible recovered revenue |
 
-> These are **offline modeled findings**, not real-money causal measurements.
+A meter event is expected to include:
 
-The result is important because it prevents an easy but misleading conclusion that “adding AI automatically improves recovery.”
+```json
+{
+  "event_name": "ariv_recovered_usd",
+  "identifier": "stable-usage-ledger-identity",
+  "payload": {
+    "stripe_customer_id": "cus_ARIV_BILLING_CUSTOMER",
+    "value": "1000.00"
+  }
+}
+```
 
-In this evaluation, the deterministic economic layer and systemic route intelligence produced the modeled gains observed. The AI and Qdrant layers did not demonstrate incremental modeled recovery improvement.
+The identifier must originate from a durable internal usage-ledger identity. Stripe-side deduplication is useful, but the database must also enforce uniqueness and preserve retry state.
 
-That result is intentionally left visible.
+**Important customer boundary:**
+
+- The **merchant's Stripe customer** is the merchant's end customer whose subscription payment is being recovered or whose invoice is being reviewed.
+- The **ARIV billing customer** is the SaaS business that pays ARIV for the platform.
+- Meter events for ARIV's usage-based invoice must reference the ARIV billing customer, not the merchant's end customer.
+
+The current meter demonstration is scoped to USD. Multi-currency billing requires currency-specific meters/prices or a documented, auditable FX conversion policy. Do not sum different currencies as if they were the same unit.
+
+Stripe meter event acceptance is not the same as completed meter aggregation or a finalised invoice. ARIV should expose reporting and reconciliation states separately, for example:
+
+```text
+ELIGIBLE → LEDGERED → REPORT_PENDING → REPORTED → RECONCILED
+                                  └────→ BILLING_EXCEPTION
+```
+
+### Why use Stripe Billing Meters?
+
+For the current MVP, the performance unit is one-dimensional: eligible recovered USD. Stripe Billing Meters provide the usage-reporting and subscription-billing primitive without requiring ARIV to implement its own invoicing system. More complex usage dimensions, enterprise rating, contract commitments or advanced monetisation can be evaluated separately as the product evolves.
 
 ---
 
-# 📊 Attribution & Measurement
+## 6. Credit discovery and adjustment controls
 
-ARIV keeps recovery states separate:
+Credit discovery is a core part of ARIV's revenue-assurance proposition. It addresses the customer side of billing correctness: businesses should collect what is owed, but they should not charge customers incorrectly.
+
+### What ARIV should detect
+
+- A contractual discount or credit absent from an invoice.
+- A credit that was applied to the wrong billing period or customer.
+- An invoice line that conflicts with the approved price, quantity or contract version.
+- A proration amount that does not match the expected plan-change treatment.
+- A credit balance that appears inconsistent with the customer's billing history.
+- A potential refund or billing adjustment that needs human review.
+
+### Evidence required for a credit finding
+
+A credit candidate should include:
+
+1. Tenant and Stripe account context.
+2. Customer, subscription and invoice identifiers.
+3. Contract ID and exact contract version.
+4. Invoice currency and billing period.
+5. Expected amount and observed amount.
+6. Relevant invoice line items, discounts and applied credit evidence.
+7. Difference calculation and reason code.
+8. Confidence/validation state and required approval.
+9. Proposed adjustment type and immutable reference to the source invoice.
+
+### Approval and execution policy
+
+A credit recommendation must not automatically become a financial mutation. The intended controlled flow is:
 
 ```text
-Action succeeded
+Credit candidate
       ↓
-Provider confirmed payment
+Evidence validation
       ↓
-Attributed recovery
+Policy and approval check
+      ↓
+Operator approval
+      ↓
+Stripe credit / balance adjustment
+      ↓
+Provider confirmation
+      ↓
+Reconciliation and audit record
 ```
 
-Only the final state contributes to recovery revenue.
+The appropriate Stripe operation depends on invoice state and the commercial meaning of the adjustment. A credit note, customer balance transaction or credit grant is not interchangeable in every billing situation.
 
-```text
-Action Success
-      ≠
-Payment Success
-      ≠
-Attributed Recovery
-```
-
-This prevents:
-
-- counting payment-link creation as revenue
-- counting execution success as payment success
-- claiming gross recovery when causality is unknown
-- mixing Test-Mode demonstration results into batch benchmark denominators
+**Status boundary:** contract/scenario and invoice-evidence infrastructure exists in the Billing Reliability subsystem. End-to-end automated credit discovery across live merchant invoices and automatic issuance of all adjustment types must be validated separately. Do not describe a suggested credit as an issued Stripe credit unless the provider confirms it.
 
 ---
 
-## 📸 Product Proof
+## 7. Commercial model
 
-<p align="center">
-  <img src="docs/screenshots/01-command-center.png" alt="Command Center" width="900"/>
-</p>
+The following is an **illustrative MVP rate card**, not a production price commitment.
 
-<p align="center">
-  <b>01 — Command Center</b><br/>
-  Command center + live system state
-</p>
+| Component | Illustrative pricing |
+|---|---:|
+| Monthly platform subscription | `$49 / month` |
+| First `$5,000` of eligible recovered revenue | `2%` |
+| Next `$20,000` of eligible recovered revenue | `1%` |
+| Above `$25,000` | `0%` additional performance fee |
+| Maximum performance fee | `$300 / month` |
+| Maximum monthly invoice | `$349` |
 
-<p align="center">
-  <img src="docs/screenshots/02-failed-payment-case.png" alt="Failed Payment Case" width="900"/>
-</p>
+Examples:
 
-<p align="center">
-  <b>02 — Failed Payment Case</b><br/>
-  Failed payment → recovery case
-</p>
+| Eligible recovered revenue | Platform fee | Performance fee | Total |
+|---:|---:|---:|---:|
+| `$0` | `$49` | `$0` | `$49` |
+| `$1,000` | `$49` | `$20` | `$69` |
+| `$5,000` | `$49` | `$100` | `$149` |
+| `$15,000` | `$49` | `$200` | `$249` |
+| `$30,000` | `$49` | `$300` | `$349` |
 
-<p align="center">
-  <img src="docs/screenshots/03-ai-decision-policy.png" alt="AI Decision and Policy" width="900"/>
-</p>
+The meter reports the **eligible recovered revenue amount**, not the fee amount. Stripe's graduated pricing calculates the fee from that usage.
 
-<p align="center">
-  <b>03 — AI Decision + Policy</b><br/>
-  AI proposal + deterministic PolicyEngine boundary
-</p>
+ARIV does not charge a percentage of the face value of a customer credit finding in this MVP. Credit discovery is a trust and billing-assurance capability; charging more when a customer is owed a credit would create the wrong incentive.
 
-<p align="center">
-  <img src="docs/screenshots/04-recovery-action.png" alt="Recovery Action" width="900"/>
-</p>
+### What counts as eligible recovery?
 
-<p align="center">
-  <b>04 — Recovery Action</b><br/>
-  Governed recovery action
-</p>
+A usage record should only be created when all configured eligibility checks pass. The intended minimum is:
 
-<p align="center">
-  <img src="docs/screenshots/05-razorpay-test-payment.png" alt="Razorpay Test Payment" width="900"/>
-</p>
+- An authoritative provider-confirmed `RECOVERED` or eligible `PARTIALLY_RECOVERED` outcome.
+- A positive recovered amount.
+- A valid recovery action identity.
+- A provider reference that can be reconciled.
+- Explicit `ACTION_ATTRIBUTED` provenance.
+- A supported currency and correct ARIV billing-customer mapping.
+- No duplicate usage record for the same outcome.
 
-<p align="center">
-  <b>05 — Razorpay Test Payment</b><br/>
-  Real Razorpay Test-Mode payment
-</p>
+Organic, baseline, unknown, estimated or counterfactual recovery must not be silently converted into billable usage.
 
-<p align="center">
-  <img src="docs/screenshots/06-recovered-attribution.png" alt="Recovered Attribution" width="900"/>
-</p>
-
-<p align="center">
-  <b>06 — Recovered + Attributed</b><br/>
-  Provider-confirmed recovery + attribution
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/07-telegram-recovery.png" alt="Telegram Recovery" width="900"/>
-</p>
-
-<p align="center">
-  <b>07 — Telegram Recovery</b><br/>
-  Recovery notification
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/08-ask-ariv.png" alt="ASK ARIV" width="900"/>
-</p>
-
-<p align="center">
-  <b>08 — ASK ARIV</b><br/>
-  Conversational recovery control
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/09-qdrant-memory.png" alt="Qdrant Memory" width="900"/>
-</p>
-
-<p align="center">
-  <b>09 — Qdrant Memory</b><br/>
-  Semantic recovery memory
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/10-system-health.png" alt="System Health" width="900"/>
-</p>
-
-<p align="center">
-  <b>10 — System Health</b><br/>
-  Infrastructure health
-</p>
-
-<p align="center">
-  <img src="docs/screenshots/11-measurement.png" alt="Measurement" width="900"/>
-</p>
-
-<p align="center">
-  <b>11 — Measurement</b><br/>
-  Recovery measurement
-</p>
-
-### Product Flow
-
-```text
-01 Command Center
-      ↓
-02 Failed Payment Case
-      ↓
-03 AI Decision + Policy
-      ↓
-04 Recovery Action
-      ↓
-05 Razorpay Test Payment
-      ↓
-06 Recovered + Attributed
-      ↓
-07 Telegram
-      ↓
-08 ASK ARIV
-      ↓
-09 Qdrant Memory
-      ↓
-10 System Health
-      ↓
-11 Measurement
-```
+**Attribution is not causation.** An action-attributed payment is not automatically proof that ARIV caused an incremental recovery. A production performance contract should define an attribution window, treatment of payments already scheduled by the billing provider, and a controlled baseline/holdout methodology before charging for incremental lift.
 
 ---
 
-# 🔒 Reliability & Safety
+## 8. Financial integrity and reliability
 
-Key engineering safeguards:
+Financial correctness takes precedence over automation convenience.
 
-- HMAC-SHA256 webhook verification
-- Duplicate and out-of-order provider-event handling
-- Durable `ProviderEvent` persistence
-- Tenant-isolated semantic retrieval
-- Deterministic `PolicyEngine`
-- Real MCP / Tool Runtime boundary
-- Server-side tool risk classification
-- Tool input/schema validation
-- Tenant and case ownership enforcement
-- Transactional Outbox
-- Worker leases and idempotent execution
-- Optimistic locking
-- State-machine guards
-- Provider reconciliation before attribution
-- Request-safe background database sessions
-- Deterministic fallback when the LLM is unavailable
-- Explicit human-approval path
-- Recovery kill switch
+### Durable usage reporting
 
-### Core invariant
+```text
+RecoveryOutcome
+      │
+      ▼
+Billability and attribution validation
+      │
+      ▼
+PostgreSQL UsageLedger + UsageOutbox
+      │  (same database transaction)
+      ▼
+Independent usage worker
+      │
+      ├── claim / lease
+      ├── send with stable identifier
+      ├── retry ambiguous/transient failure
+      └── reconcile provider state
+      ▼
+Stripe meter event
+      │
+      ▼
+Asynchronous aggregation / invoice evidence
+```
+
+Key safeguards:
+
+- Database uniqueness prevents the same recovery outcome from creating multiple billable usage records.
+- The usage ledger and outbox are persisted atomically with the eligible outcome transaction.
+- No external Stripe API call is made before the database transaction commits.
+- Workers use stable identities, bounded retry behaviour and persisted reporting state.
+- An ambiguous timeout is not treated as proof that Stripe rejected or accepted the event; reconciliation resolves uncertainty.
+- A successful meter-event API response is not presented as proof of a finalised invoice.
+- Usage reporting is separate from the recovery execution outbox and the Billing Reliability run outbox.
+
+### Refunds, disputes and reversals
+
+A payment can be refunded or disputed after it was initially recovered. ARIV must preserve the original outcome and record a separate linked adjustment. The adjustment policy must define whether and how prior performance fees are corrected, and must account for Stripe invoice finalisation state and the capabilities of the selected billing primitive.
+
+The MVP must not claim automatic reversal handling unless the adjustment workflow is implemented and verified.
+
+### AI and money movement
 
 ```text
 AI proposes
-    ↓
+   ↓
 Economic layer ranks
-    ↓
-PolicyEngine decides
-    ↓
-MCPToolGateway controls tools
-    ↓
-ExecutionControl validates
-    ↓
+   ↓
+PolicyEngine authorises
+   ↓
+Tool gateway validates
+   ↓
+Execution control checks
+   ↓
 Outbox persists
-    ↓
+   ↓
 Worker executes
-    ↓
-Razorpay confirms
-    ↓
-ARIV attributes
+   ↓
+Stripe/provider confirms
+   ↓
+ARIV attributes and reconciles
 ```
 
-No LLM is granted direct authority to move money.
+No LLM has direct authority to move money, create customer credits or mark a payment recovered.
 
 ---
 
-# 🧱 Failure Intelligence
+## 9. Implementation status and evidence boundaries
 
-ARIV normalizes payment failures into recovery-relevant categories:
+ARIV includes an existing recovery and decisioning foundation alongside newer Stripe billing work. The status below distinguishes source-level implementation from end-to-end acceptance.
 
-```text
-TRANSIENT_TECHNICAL
-CUSTOMER_ACTION_REQUIRED
-PAYMENT_METHOD_PROBLEM
-PROVIDER_DEGRADATION
-MERCHANT_CONFIGURATION
-RISK_OR_FRAUD
-NON_RETRIABLE
-UNKNOWN
-```
+| Capability | Current status / evidence boundary |
+|---|---|
+| Recovery cases, decisioning, ENR ranking and deterministic policy | Existing application foundation. |
+| MCP/tool governance and durable execution primitives | Existing application foundation. |
+| Recovery outcomes, attribution and measurement models | Existing application foundation. |
+| Versioned billing contracts and scenarios | Implemented in the Billing Reliability subsystem. |
+| Durable billing runs and run outbox | Implemented in the Billing Reliability subsystem. |
+| Stripe SDK gateway and Test Clock executor | Implemented in source; current sandbox acceptance must be verified with the configured test account. |
+| Stripe invoice evidence and reconciliation | Implemented in the Billing Reliability subsystem; verify the exact scenario and evidence before demo claims. |
+| Recovery usage ledger and usage outbox | Added in the current development work; confirm migration and test results on the working branch. |
+| Stripe Billing Meter Event reporting | Added in the current development work; confirm a real sandbox event and reconciliation state before claiming success. |
+| Usage Billing operator view | Current frontend work; confirm production build and live API data before presenting it as complete. |
+| Stripe-native merchant recovery webhook and execution adapter | Not established as fully end-to-end in the published branch. Do not claim complete Stripe recovery execution until it is implemented and tested. |
+| Credit opportunity detection across live merchant invoices | Product capability and integration target; validate the exact live-invoice path before claiming automated coverage. |
+| Automatic credit-note / customer-balance issuance and reversal handling | Not claimed as complete without provider-confirmed integration tests. |
+| Incremental recovery lift | Not claimed without a controlled baseline or holdout experiment. |
 
-The normalized failure taxonomy feeds:
+### Evidence principles
 
-- retry eligibility
-- recoverability
-- action generation
-- route/systemic intelligence
-- economic ranking
-- policy evaluation
+- Sandbox evidence is labelled as sandbox evidence.
+- Synthetic fixtures are labelled as synthetic fixtures.
+- A scenario run is not a production merchant outcome.
+- A successful action is not necessarily a successful payment.
+- An action-attributed payment is not automatically incremental lift.
+- A suggested credit is not an issued credit.
+- An accepted meter event is not necessarily an aggregated or invoiced usage amount.
 
-The system distinguishes:
-
-```text
-Transient failure
-      ≠
-Customer-action failure
-      ≠
-Dead payment rail
-      ≠
-Non-retriable failure
-```
-
-This prevents blind retry behavior.
+No production recovery rate, GMV lift or causal performance claim is made by this README.
 
 ---
 
-# 🧠 Systemic / Route Intelligence
+## 10. Operator experience
 
-Recovery should not always operate at the individual-payment level.
+The Next.js console is designed to expose operational state rather than hide financial decisions behind a chat interface.
 
-ARIV also looks for systemic signals such as:
+| Surface | Purpose |
+|---|---|
+| Overview / Command Center | High-level recovery and billing operations. |
+| Cases | Investigate payment failures and recovery actions. |
+| Impact | Review observed recovery and measurement evidence. |
+| Billing Reliability / Test Lab | Inspect contracts, scenarios, runs, expected-versus-observed invoice evidence and defects. |
+| Credit Discovery | Review potential missing/misapplied credits and their supporting invoice/contract evidence. |
+| Usage Billing | Inspect billable eligibility, ledger state, outbox/reporting state and Stripe meter evidence. |
+| System Health | Inspect service and dependency health. |
+| Settings | Review integration configuration and safe connection status. |
 
-- provider degradation
-- payment-route failures
-- method-specific failures
-- repeated failure clusters
-- retry patterns suggesting a dead rail
-
-The objective is to recognize situations where:
-
-```text
-More retries
-      ↓
-More failures
-      ↓
-More cost
-      ↓
-More customer friction
-```
-
-and instead move toward:
-
-```text
-Detect systemic issue
-      ↓
-Reduce futile actions
-      ↓
-Wait / route / escalate
-```
+Only display information returned by the authenticated backend. Do not place Stripe secret keys, webhook secrets or signing credentials in browser-side environment variables.
 
 ---
 
-# 💰 Economic Optimization
+## 11. API surface
 
-Candidate actions are evaluated economically rather than by “retry everything.”
+The repository includes a tenant-authenticated durable billing-run API under `/v1/billing-reliability`.
 
-Example:
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/v1/billing-reliability/runs` | Create or idempotently retrieve a durable scenario run using exact scenario/contract version references. |
+| `GET` | `/v1/billing-reliability/runs/{run_id}` | Retrieve run state, compiled plan, steps, attempts and outbox details. |
+| `GET` | `/v1/billing-reliability/runs/{run_id}/evidence` | Retrieve persisted evidence for a run. |
+| `POST` | `/v1/billing-reliability/runs/{run_id}/retry` | Request a controlled retry of an eligible run. |
 
-```text
-Candidate A
-Retry Now
-P(recovery) × amount − cost − risk
+The run-creation request is server-authoritative: the client supplies scenario and version references, while contract approval, commercial terms and the compiled plan are derived by the backend. Tenant identity is taken from the authenticated request context.
 
-Candidate B
-Payment Link
-P(recovery) × amount − cost − risk
-
-Candidate C
-Wait
-Expected future value − delay cost
-
-Candidate D
-Stop
-Avoided cost − forgone recovery
-```
-
-The optimizer allows ARIV to choose:
-
-```text
-RECOVER
-WAIT
-ESCALATE
-STOP
-```
-
-instead of assuming every failure should trigger intervention.
+Recovery and usage-meter API routes should be read from the current application router registration rather than inferred from this README. Do not assume an endpoint exists merely because a frontend view has been created for it.
 
 ---
 
-# 🧾 Auditability
-
-Important decisions are persisted as structured records.
-
-ARIV preserves the distinction between:
-
-```text
-Provider Event
-      ↓
-Recovery Case
-      ↓
-Decision
-      ↓
-Policy Evaluation
-      ↓
-Tool / MCP Invocation
-      ↓
-Execution
-      ↓
-Provider Outcome
-      ↓
-Attribution
-      ↓
-Measurement
-```
-
-This creates a traceable chain from the original provider event to the final measured outcome.
-
----
-
-# 📡 Provider Integration
-
-The Razorpay adapter provides controlled capabilities including:
-
-- create payment link
-- fetch payment
-- fetch payment link
-- cancel payment link
-
-Provider capabilities are exposed through the governed tool/runtime boundary and the existing typed provider adapter.
-
-The implementation uses Razorpay Test Mode for real provider interaction.
-
-Provider execution is therefore not represented as a mock-only abstraction.
-
-The system still keeps provider truth authoritative:
-
-```text
-ARIV says action executed
-          ↓
-Razorpay says payment succeeded
-          ↓
-ARIV counts recovery
-```
-
----
-
-# 🧩 Technology Stack
+## 12. Technology stack
 
 ### Backend
 
 - Python
 - FastAPI
-- SQLAlchemy 2 async
+- SQLAlchemy 2.x async
 - PostgreSQL
+- Alembic migrations
 - Redis
 - Qdrant
-- MCP / Tool Runtime
-- Docker Compose
+- MCP / governed tool runtime
+- Stripe Python SDK
 
 ### Frontend
 
@@ -1016,41 +640,36 @@ ARIV counts recovery
 - React
 - TypeScript
 - Tailwind CSS
-- shadcn/ui
-- React Query
+- shadcn/ui components
+- TanStack React Query
 - Recharts
-- Lucide
+- Lucide icons
 
-### Integrations
+### Platform and engineering
 
-- Razorpay Test APIs
-- Razorpay Webhooks
-- Telegram
-- Cloudflare Quick Tunnel
-
-### Engineering
-
-- Durable execution outbox
-- Worker leases
-- Idempotency
-- Optimistic locking
-- State-machine guards
-- HMAC verification
-- MCP tool governance
-- Semantic retrieval
-- Policy engine
-- Measurement / attribution
+- Docker Compose
+- Durable transactional outboxes
+- Worker leases and retry handling
+- Idempotency and reconciliation
+- Optimistic locking and state-machine guards
+- HMAC-based tenant authentication
+- Evidence snapshots and audit trails
+- Deterministic policy enforcement
 
 ---
 
-# 🚀 Run Locally
+## 13. Run locally
 
-### 1. Clone
+The exact environment requirements depend on the selected deployment profile. Use sandbox credentials only.
+
+### 1. Clone the working branch
 
 ```bash
-git clone https://github.com/praveen0767/ARIV.git
-cd ARIV
+git clone --branch feat/billing-contract-engine https://github.com/praveen0767/ARIV-1.git
+cd ARIV-1
 ```
+
+If the current working implementation is on a different branch, use that branch instead. Do not assume the public branch contains unpushed local changes.
 
 ### 2. Configure environment
 
@@ -1058,322 +677,192 @@ cd ARIV
 cp .env.example .env
 ```
 
-Configure the required database, Redis, Qdrant, Razorpay Test Mode, authentication, and notification settings in `.env`.
+Configure the required database, Redis, Qdrant and application authentication settings. For Stripe sandbox billing, configure the server-side `STRIPE_SECRET_KEY` with a test-mode secret and the selected `STRIPE_API_VERSION`.
 
-### 3. Start infrastructure
+To run the Stripe executor, configure:
 
-```bash
-docker compose up --build
+```dotenv
+BILLING_RELIABILITY_EXECUTOR=stripe
 ```
 
-### 4. Start the application
+The default/local executor must not be confused with a real Stripe sandbox run. Keep secrets in the backend environment; never use a `NEXT_PUBLIC_` variable for a Stripe secret key.
 
-Run the backend and frontend according to the repository development configuration.
-
-The system is designed to operate with deterministic fallback behavior when the LLM is unavailable.
-
-### 5. Run the complete local recovery demo (ONE command)
+### 3. Start the application
 
 ```bash
-python scripts/run_test_recovery.py --amount 100
+docker compose up --build -d
 ```
 
-This is the recommended single demo command. It drives the **existing** pipeline
-end to end through a real webhook and never touches production auth:
+Check the service names and health in the local Compose configuration before using container-specific commands.
 
-1. Creates a legitimate Razorpay `payment.failed` test event (`BAD_REQUEST_ERROR` /
-   "Insufficient balance") signed with the webhook secret, for the demo account
-   (`acc_demo_123`).
-2. The running backend ingests it through `POST /webhooks/razorpay` → ProviderEvent → **Recovery Case**.
-3. Decisioning runs the real AI/deterministic baseline → **Economic Optimization (ENR)** →
-   **PolicyEngine** gate → MCP / Tool Runtime → outbox → Execution Worker.
-4. When `GENERATE_PAYMENT_LINK` is approved (it is, for this scenario), the worker
-   creates a **real Razorpay Test-Mode payment link** tied to the case.
-5. The command prints: scenario/payment ID, case ID (with frontend URL), selected
-   decision, economic ranking summary, policy result, and the payment link.
+### 4. Run Stripe sandbox preflight
+
+From the backend environment:
 
 ```bash
-python scripts/run_test_recovery.py --amount 250 --description "ARIV Test Recovery"
+python -m app.services.billing_reliability.stripe_preflight
 ```
 
-- The amount is specified in rupees (`--amount 100` = ₹100). `--description` labels the test event.
-- Nothing is fabricated: the case is **never marked RECOVERED** — a real `payment_link.paid`
-  webhook is still required before ARIV counts any recovery. You can verify the new case
-  immediately in the frontend at `http://localhost:3000/cases` (the demo-account proxy shows it).
-- Credentials remain server-side in `.env` and are reused by the existing Razorpay adapter;
-  the command never prints secrets.
-
-For just the low-level provider step (a standalone payment link with no Recovery Case),
-the building block is:
+For an explicit create/retrieve/advance permission probe:
 
 ```bash
-python scripts/create_test_payment_link.py --amount 100
+python -m app.services.billing_reliability.stripe_preflight --probe
 ```
 
-That command only proves provider integration; use `run_test_recovery.py` when you want a
-Recovery Case + decision + policy gate + payment link in one shot.
+The probe creates a sandbox Test Clock. It must only be run against an approved test account.
+
+### 5. Run the frontend separately, if needed
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Use the configured local frontend URL and make sure the backend proxy/authentication configuration is correct.
 
 ---
 
-# 🧪 Reproduce the Benchmarks
+## 14. Test and verification
 
-The benchmark runner uses the existing recovery pipeline rather than directly fabricating database outcomes.
+Run focused tests first, then the wider regression suite when the environment permits.
+
+### Billing Reliability and Stripe tests
 
 ```bash
-python scripts/run_benchmark.py
+python -m pytest \
+  tests/test_billing_reliability.py \
+  tests/test_billing_runs.py \
+  tests/test_stripe_gateway.py \
+  tests/test_stripe_executor.py \
+  tests/test_stripe_fixtures.py \
+  tests/test_stripe_preflight_diagnostics.py -q
 ```
 
-The benchmark:
+### Usage-meter tests
 
-1. Creates unique failure events
-2. Sends them through the webhook ingestion path
-3. Varies payment amounts
-4. Exercises decisioning
-5. Evaluates policy
-6. Exercises durable execution
-7. Polls persisted database state
-8. Computes metrics from stored outcomes
-9. Writes a benchmark report
+If these modules are present in the current working branch:
 
-Example output artifacts:
-
-```text
-benchmark_report_<id>.json
+```bash
+python -m pytest \
+  tests/test_usage_meter_billing.py \
+  tests/test_usage_postgres.py \
+  tests/test_usage_stripe_integration.py -q
 ```
 
-### Benchmark integrity rules
+PostgreSQL integration tests may require a running PostgreSQL service or Testcontainers. A skipped integration test is not a passing PostgreSQL verification.
 
-```text
-No direct DB outcome injection
-No historical-data mutation
-No policy bypass
-No fake successful payments
-No fabricated recovery numbers
-No conversion of action attempts into recovered revenue
+### Frontend checks
+
+```bash
+cd frontend
+npm run build
 ```
+
+### Repository checks
+
+```bash
+cd ..
+git diff --check
+git status --short
+```
+
+Record the exact pass, fail and skip counts. A test suite that was not run must not be described as passing.
 
 ---
 
-# 📁 Repository Structure
+## 15. Demo walkthrough
 
-```text
-ARIV/
-├── app/
-│   ├── api/
-│   │   ├── agent.py
-│   │   ├── health.py
-│   │   ├── mcp.py
-│   │   └── recovery.py
-│   ├── core/
-│   ├── db/
-│   ├── interfaces/
-│   │   └── mcp.py
-│   ├── models/
-│   ├── schemas/
-│   ├── services/
-│   │   ├── mcp_gateway.py
-│   │   ├── mcp_tools.py
-│   │   ├── execution_control.py
-│   │   ├── execution_worker.py
-│   │   └── ...
-│   └── worker.py
-│
-├── frontend/
-│   ├── app/
-│   ├── components/
-│   └── ...
-│
-├── scripts/
-│   ├── run_benchmark.py
-│   ├── run_test_recovery.py
-│   ├── create_test_payment_link.py
-│   └── benchmark_utils.py
-│
-├── tests/
-│
-├── docs/
-│   ├── screenshots/
-│   └── architecture/
-│       └── ariv-architecture.png
-│
-├── .env.example
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
-```
+A clear demonstration should show the product as one revenue-assurance lifecycle.
+
+### Part 1 — Recover revenue
+
+1. Open a failed subscription/payment case or clearly labelled sandbox scenario.
+2. Show the failure diagnosis and recovery context.
+3. Show the proposed action and the deterministic policy decision.
+4. Show the execution state and provider evidence.
+5. Show the provider-confirmed outcome and attribution, if that path is genuinely wired and verified.
+
+### Part 2 — Find billing discrepancies and credit opportunities
+
+1. Select an approved billing contract and version.
+2. Run a billing scenario in the Stripe sandbox using a Test Clock.
+3. Inspect the resulting subscription and invoice evidence.
+4. Compare expected and observed billing terms.
+5. Show any discrepancy or credit candidate with the source line items and calculation.
+6. Show the approval state. Do not say a credit was issued unless Stripe confirms the adjustment.
+
+### Part 3 — Bill ARIV for verified outcomes
+
+1. Open the eligible recovery outcome.
+2. Show why it passed the billability checks.
+3. Show its usage-ledger identity and outbox record.
+4. Show the Stripe meter event and its reporting state.
+5. Inspect the later aggregation or invoice evidence when available.
+
+The demo must distinguish three different Stripe objects/contexts: the merchant's subscriber, the merchant's invoice, and the ARIV customer's subscription/invoice for ARIV's own service.
 
 ---
 
-# 🎬 Product Walkthrough
+## 16. Product roadmap
 
-The intended operator journey is:
+### Immediate product hardening
 
-```text
-Razorpay Failure
-      ↓
-Command Center
-      ↓
-Open Recovery Case
-      ↓
-Understand Failure
-      ↓
-Inspect AI Decision
-      ↓
-Inspect Economic Ranking
-      ↓
-Inspect Policy Boundary
-      ↓
-Inspect Tool / MCP Controls
-      ↓
-Approve / Execute
-      ↓
-Razorpay Test Interaction
-      ↓
-Provider Confirmation
-      ↓
-Recovery Attribution
-      ↓
-Telegram Notification
-      ↓
-ASK ARIV Investigation
-      ↓
-Measurement
-      ↓
-Semantic Memory
-```
+- Complete and independently verify the Stripe-native merchant recovery webhook and provider adapter.
+- Validate usage-ledger transactionality, uniqueness, retry behaviour and tenant isolation.
+- Verify the usage-meter event in Stripe sandbox and reconcile aggregation/invoice evidence.
+- Complete the live-invoice evidence path for credit discovery.
+- Add policy-controlled, auditable credit adjustment execution and reversal handling.
+
+### Measurement integrity
+
+- Define an attribution window and treatment of scheduled retries.
+- Distinguish action-attributed recovery from incremental recovery.
+- Run controlled holdout experiments to estimate recovery lift above the billing provider's existing recovery baseline.
+- Track refunds, disputes and reversals against the original outcome and related usage record.
+
+### Global readiness
+
+- Support currency-aware money types and currency-specific pricing.
+- Define an auditable FX policy before converting and aggregating cross-currency recovery amounts.
+- Add tenant-specific Stripe account connections and explicit account scoping.
+- Expand operational controls, audit export and finance reconciliation.
 
 ---
 
-# 🎯 What ARIV Actually Proves
+## 17. Design principles
 
-ARIV makes a deliberate distinction between what can be demonstrated in a student environment and what requires production-scale payment traffic.
-
-### Proven in the build
-
-```text
-Real Razorpay webhook ingestion
-        ↓
-Failure classification
-        ↓
-Recovery case creation
-        ↓
-AI / rule-based decisioning
-        ↓
-Economic ranking
-        ↓
-Deterministic policy authorization
-        ↓
-MCP / Tool governance
-        ↓
-Durable execution
-        ↓
-Real Razorpay Test API interaction
-        ↓
-Provider reconciliation
-        ↓
-Recovery attribution
-        ↓
-Measured outcome
-```
-
-### Demonstrated end-to-end
-
-```text
-Failed payment
-      ↓
-Recovery action
-      ↓
-Customer completes payment
-      ↓
-Razorpay confirms payment
-      ↓
-ARIV marks RECOVERED
-      ↓
-ARIV marks ACTION_ATTRIBUTED
-```
-
-### Not claimed
-
-```text
-Production merchant recovery rate
-Production GMV lift
-Statistically significant real-money causal lift
-Large-scale customer-level recovery performance
-```
-
-Those require a real production transaction population or a properly instrumented experimental environment.
+1. **Provider truth over action optimism.** Never call an attempted action a recovered payment.
+2. **Evidence before credits.** A credit finding must trace to a contract, invoice and calculation.
+3. **Human approval for financial adjustments.** Recommendations do not automatically mutate billing records.
+4. **AI is advisory.** Deterministic policy and runtime controls authorise financial actions.
+5. **PostgreSQL is authoritative.** Vector memory and caches do not determine financial state.
+6. **Durability over best-effort delivery.** Use transactional outboxes, stable identities, retries and reconciliation.
+7. **Attribution is not causation.** Incremental lift requires a baseline or controlled experiment.
+8. **Currency is part of the value.** Never add amounts from different currencies without an explicit conversion policy.
+9. **No silent financial mutation.** Preserve original records and append adjustments with references.
+10. **Evidence-based claims.** Separate sandbox, synthetic, offline-modelled and production evidence.
 
 ---
 
-# 🧠 Engineering Takeaway
+## 18. Further reading
 
-The central design decision in ARIV is simple:
-
-> **Do not give an AI agent unrestricted authority over money.**
-
-Instead:
-
-```text
-AI
-↓
-Judgment
-
-Economic Optimizer
-↓
-Financial ranking
-
-PolicyEngine
-↓
-Deterministic authorization
-
-MCPToolGateway
-↓
-Tool capability + risk control
-
-ExecutionControl
-↓
-Runtime safety
-
-Outbox + Worker
-↓
-Durable execution
-
-Razorpay
-↓
-Provider truth
-
-Attribution
-↓
-Financial measurement
-
-Qdrant
-↓
-Semantic recovery memory
-```
-
-And the central measurement decision is equally important:
-
-> **Do not call an attempted recovery a recovered payment.**
-
-ARIV reports what it can prove, separates Test-Mode demonstrations from benchmark denominators, and keeps modeled evaluation distinct from real provider-confirmed outcomes.
-
-That is the standard the system is designed around:
-
-```text
-Build honestly
-Measure honestly
-Fail honestly
-Recover only when proven
-```
+- [Stripe Billing](https://docs.stripe.com/billing)
+- [Stripe usage-based billing](https://docs.stripe.com/billing/subscriptions/usage-based)
+- [Stripe Test Clocks](https://docs.stripe.com/billing/testing/test-clocks)
+- [Stripe revenue recovery](https://docs.stripe.com/billing/revenue-recovery)
+- [Stripe invoice API](https://docs.stripe.com/api/invoices)
+- [Stripe credit notes API](https://docs.stripe.com/api/credit_notes)
+- [Stripe customer balance transactions API](https://docs.stripe.com/api/customer_balance_transactions)
 
 ---
 
 <div align="center">
 
-### ARIV
+## ARIV
 
-**Agentic recovery intelligence for Razorpay**
+**Revenue assurance for subscription businesses.**
 
-**Detect → Decide → Govern → Execute → Verify → Attribute**
+**Recover what was unpaid · Find what was misbilled · Credit with evidence · Bill on verified outcomes**
 
 </div>
