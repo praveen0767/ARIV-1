@@ -46,7 +46,7 @@ from app.services.execution_control import ExecutionControlService
 from app.services.outbox import OutboxService
 from app.services.policy import PolicyEngine
 from app.services.reconciliation import ReconciliationService
-from app.services.recovery import RecoveryService
+from app.services.recovery.recovery_service import RecoveryService
 from app.services.system_settings import SystemSettingsService
 from app.services.telegram import TelegramNotifier
 

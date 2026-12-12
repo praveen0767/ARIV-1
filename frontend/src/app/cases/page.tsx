@@ -174,7 +174,9 @@ export default function CasesListPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right text-xs text-slate-400">
-                    {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+                    {c.created_at
+                      ? formatDistanceToNow(new Date(c.created_at), { addSuffix: true })
+                      : "Date unavailable"}
                   </TableCell>
                   <TableCell>
                     <Link href={`/cases/${c.case_id}`}>

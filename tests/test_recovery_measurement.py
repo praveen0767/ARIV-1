@@ -33,7 +33,7 @@ from app.domain.recovery_case import RecoveryCase, RecoveryDomain, CaseType
 from app.domain.action import Action
 from app.domain.provider import ProviderExecutionResult, ProviderOutcomeStatus, RetrySafety
 from app.domain.recovery.baseline_decision import BaselineDecision
-from app.services.recovery import RecoveryService
+from app.services.recovery.recovery_service import RecoveryService
 from app.services.baseline import BaselineService
 from app.services.qdrant_memory import QdrantMemoryService, QdrantIndexingError
 from app.services.qdrant_indexer import QdrantIndexerWorker
@@ -155,8 +155,8 @@ async def test_recovery_measurement_creates_outbox():
         mock_loop.return_value.create_task = MagicMock(side_effect=_close_coro)
 
         # Also patch QdrantMemoryService helpers (pure functions, no DB)
-        with patch("app.services.recovery.QdrantMemoryService.get_amount_bucket", return_value="1000-5000"), \
-             patch("app.services.recovery.QdrantMemoryService.get_ttr_bucket", return_value="unknown"):
+        with patch("app.services.qdrant_memory.QdrantMemoryService.get_amount_bucket", return_value="1000-5000"), \
+             patch("app.services.qdrant_memory.QdrantMemoryService.get_ttr_bucket", return_value="unknown"):
 
             measurement = await RecoveryService.create_measurement(
                 session=session,

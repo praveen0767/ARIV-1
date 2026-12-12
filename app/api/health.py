@@ -3,6 +3,34 @@ from app.infrastructure.database import check_db_health
 from app.infrastructure.redis import check_redis_health
 from app.infrastructure.qdrant import check_qdrant_health
 
+
+def _provider_configuration_status() -> tuple[str, str]:
+    """Report provider key configuration without claiming remote connectivity."""
+    from app.core.config import settings
+
+    razorpay_status = (
+        "configured"
+        if settings.RAZORPAY_KEY_ID and settings.RAZORPAY_KEY_SECRET
+        else "not_configured"
+    )
+
+    if not settings.STRIPE_SECRET_KEY:
+        stripe_status = "not_configured"
+    else:
+        from app.services.billing_reliability.stripe_gateway import (
+            StripeLiveModeError,
+            StripeValidationError,
+            validate_test_secret_key,
+        )
+
+        try:
+            validate_test_secret_key(settings.STRIPE_SECRET_KEY)
+            stripe_status = "configured"
+        except (StripeLiveModeError, StripeValidationError):
+            stripe_status = "misconfigured"
+
+    return stripe_status, razorpay_status
+
 router = APIRouter()
 
 @router.get("/ready")
@@ -53,6 +81,8 @@ async def health_dependencies():
         telegram_status = await TelegramNotifier.check_health()
     except Exception:
         telegram_status = "degraded"
+
+    stripe_billing_status, razorpay_execution_status = _provider_configuration_status()
     
     # Overall system health:
     # PostgreSQL and Redis are core dependencies for financial recovery.
@@ -74,7 +104,8 @@ async def health_dependencies():
         "decision_engine": "ok",
         "policy_engine": "ok",
         "execution_worker": "ok",
-        "razorpay": "ok",
+        "stripe_billing": stripe_billing_status,
+        "razorpay": razorpay_execution_status,
         "telegram": telegram_status,
     }
 

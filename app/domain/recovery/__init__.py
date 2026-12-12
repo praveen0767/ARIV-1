@@ -1,8 +1,26 @@
-from .recovery_outcome import RecoveryOutcome, RecoveryOutcomeStatus, RecoverySource
-from .recovery_measurement import RecoveryMeasurement
-from .experiment import Experiment, ExperimentStatus
-from .baseline_decision import BaselineDecision
-from .knowledge_outbox import KnowledgeOutbox, KnowledgeOutboxStatus
+"""ARIV recovery domain.
+
+Recovery outcomes, measurements, experiments, and the usage ledger for
+outcome-based monetization via Stripe Billing Meters.
+"""
+
+from app.domain.recovery.recovery_outcome import (
+    RecoveryOutcome,
+    RecoveryOutcomeStatus,
+    RecoverySource,
+)
+from app.domain.recovery.recovery_measurement import RecoveryMeasurement
+from app.domain.recovery.experiment import Experiment, ExperimentStatus
+from app.domain.recovery.knowledge_outbox import KnowledgeOutbox
+
+from app.domain.recovery.usage_ledger import (
+    UsageLedger,
+    UsageReportingStatus,
+)
+from app.domain.recovery.usage_outbox import (
+    UsageOutbox,
+    UsageOutboxStatus,
+)
 
 __all__ = [
     "RecoveryOutcome",
@@ -11,8 +29,9 @@ __all__ = [
     "RecoveryMeasurement",
     "Experiment",
     "ExperimentStatus",
-    "BaselineDecision",
     "KnowledgeOutbox",
-    "KnowledgeOutboxStatus",
+    "UsageLedger",
+    "UsageReportingStatus",
+    "UsageOutbox",
+    "UsageOutboxStatus",
 ]
-

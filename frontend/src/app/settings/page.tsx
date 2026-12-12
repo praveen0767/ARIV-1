@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck, Webhook, MessageSquare, Settings2, AlertTriangle, EyeOff } from "lucide-react";
+import { ShieldCheck, Webhook, MessageSquare, Settings2, AlertTriangle, EyeOff, CreditCard, Activity } from "lucide-react";
 
 function SettingSection({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -39,9 +39,6 @@ function StatusPill({ label, active }: { label: string; active: boolean }) {
 }
 
 export default function SettingsPage() {
-  const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-  const isDemoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
-
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Header */}
@@ -58,29 +55,48 @@ export default function SettingsPage() {
         <div>
           <div className="font-semibold mb-0.5">Secrets are kept server-side</div>
           <div className="text-blue-600 text-xs">
-            HMAC signing keys, Razorpay secret keys, Telegram bot tokens, and provider credentials are never
-            exposed to the browser. All sensitive operations use Next.js server routes.
+            HMAC signing keys, Stripe and Razorpay secrets, Telegram bot tokens, and provider credentials are never
+            exposed to the browser. Stripe billing and recovery provider calls run server-side.
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Razorpay */}
-        <SettingSection title="Razorpay" icon={<Webhook className="w-4 h-4 text-blue-600" />}>
+        <SettingSection title="Stripe Billing · Primary Monetization" icon={<CreditCard className="w-4 h-4 text-blue-600" />}>
           <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-600 font-medium">Environment</span>
-            <StatusPill label={isDemoMode ? "SANDBOX" : "TEST MODE"} active />
+            <span className="text-sm text-slate-600 font-medium">Integration role</span>
+            <StatusPill label="Primary monetization" active />
           </div>
-          <SettingRow label="Key ID" value={razorpayKeyId ?? "Configured server-side"} />
-          <SettingRow label="Secret Key" value="rzp_test_..." masked />
-          <SettingRow label="Webhook Secret" value="whsec_..." masked />
+          <SettingRow label="Stripe API credential" value="Server-side only · test keys required" />
+          <SettingRow label="Required usage meter event" value="ariv_recovered_usd" />
+          <SettingRow label="Billing customer mapping" value="Required per tenant · server-side" />
+          <SettingRow label="Invoice evidence" value="Not yet reconciled by this dashboard" />
+          <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <div className="text-xs font-semibold text-blue-700 flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5" />
+              Usage billing only
+            </div>
+            <div className="text-xs text-blue-600 mt-1">
+              Stripe bills eligible recovery usage. Meter API acceptance does not prove aggregation or invoice inclusion.
+            </div>
+          </div>
+        </SettingSection>
+
+        <SettingSection title="Recovery Execution · Razorpay (Legacy)" icon={<Webhook className="w-4 h-4 text-amber-600" />}>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-slate-600 font-medium">Integration role</span>
+            <StatusPill label="Legacy recovery execution" active={false} />
+          </div>
+          <SettingRow label="Current recovery adapter" value="Razorpay" />
+          <SettingRow label="Recovery webhook" value="Razorpay provider events" />
+          <SettingRow label="Credentials" value="Server-side only · not shown here" />
           <div className="mt-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
             <div className="text-xs font-semibold text-amber-700 flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" />
-              Test Mode Active
+              Recovery execution has not migrated
             </div>
             <div className="text-xs text-amber-600 mt-1">
-              All Razorpay operations use test-mode credentials. No real money is moved.
+              Existing payment-link execution and provider confirmation still use Razorpay. The recovery path has not moved to Stripe.
             </div>
           </div>
         </SettingSection>
@@ -94,7 +110,7 @@ export default function SettingsPage() {
           <SettingRow label="Bot Token" value="Set via TELEGRAM_BOT_TOKEN env" masked />
           <SettingRow label="Chat ID" value="Set via TELEGRAM_CHAT_ID env" masked />
           <div className="text-xs text-slate-400 mt-2">
-docker compose exec web python -c "import os; names=['RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_WEBHOOK_SECRET','TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID']; [(print(n, 'SET' if os.getenv(n) else 'MISSING')) for n in names]"            Telegram bot token and chat ID are stored as environment variables and never sent to the browser.
+            Telegram bot token and chat ID are managed in the backend environment and never sent to the browser.
             Configure these in your backend <code className="bg-slate-100 px-1 py-0.5 rounded">.env</code> file.
           </div>
         </SettingSection>

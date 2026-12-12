@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { recoveryApi } from "@/lib/api";
+import { ApiRequestError, ApiResponseError, recoveryApi } from "@/lib/api";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,12 +11,22 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import Link from "next/link";
 import { useLiveStatus } from "@/hooks/use-live-status";
 import { LiveIndicator } from "@/components/LiveIndicator";
-import { activityStore, ingestAuthoritativeActivities } from "@/components/ActivityToast";
+import { ingestAuthoritativeActivities } from "@/components/ActivityToast";
 
 const formatCurrency = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
 const FUNNEL_COLORS = ["#2563eb", "#3b82f6", "#60a5fa", "#10b981", "#059669"];
+
+function dashboardErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return `The backend returned HTTP ${error.status}. Please check the API and database connection.`;
+  }
+  if (error instanceof ApiResponseError) {
+    return error.message;
+  }
+  return "Unable to reach the dashboard API. Please check the backend and network connection.";
+}
 
 export default function DashboardOverview() {
   const { liveState, lastUpdated, markSuccess, markError, markFetching } = useLiveStatus();
@@ -64,22 +74,30 @@ export default function DashboardOverview() {
     );
   }
 
-  if (error && !data) {
+  if (!data) {
     return (
-      <div className="p-6 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-center gap-3">
-        <AlertTriangle className="w-5 h-5 flex-shrink-0" />
-        <div>
-          <div className="font-semibold">Backend connectivity issue</div>
-          <div className="text-sm mt-0.5 text-red-600">Retrying automatically…</div>
+      <div role="alert" className="min-h-[50vh] flex items-center justify-center p-8">
+        <div className="max-w-md text-center space-y-3">
+          <AlertTriangle className="w-7 h-7 text-amber-600 mx-auto" />
+          <h2 className="text-xl font-semibold text-slate-900">Dashboard data unavailable</h2>
+          <p className="text-sm text-slate-600">
+            {dashboardErrorMessage(error)} The dashboard will retry automatically.
+          </p>
         </div>
       </div>
     );
   }
 
-  const { kpis, funnel, action_performance, recent_cases } = data!;
+  const { kpis, funnel, action_performance, recent_cases } = data;
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
+
+      {error && (
+        <div role="status" className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-sm">
+          Dashboard refresh failed. Showing the last successfully loaded data. {dashboardErrorMessage(error)}
+        </div>
+      )}
 
       {/* Page header */}
       <div className="flex items-start justify-between">

@@ -8,6 +8,7 @@ horizontally scaled web service:
 
 1. KnowledgeOutbox -> Qdrant drainer (vector memory reconciliation)
 2. ExecutionOutbox poller            (durable execution backstop for provider actions)
+3. UsageOutbox -> Stripe Billing Meter Events (outcome-based SaaS billing)
 
 Both consumers are claim-based (FOR UPDATE SKIP LOCKED + leases), so multiple
 worker replicas are still safe, but a single dedicated worker service is the
@@ -61,6 +62,39 @@ async def execution_poll_loop(worker_id: str = "worker_render_poller", interval_
         await asyncio.sleep(interval_seconds)
 
 
+async def usage_reporting_loop() -> None:
+    """Deliver committed, eligible usage records to the configured Stripe test account."""
+    from app.core.config import settings
+    from app.infrastructure.database import async_session_factory
+    from app.services.recovery.usage_outbox_worker import run_usage_outbox_worker
+    from app.services.recovery.usage_stripe_adapter import UsageStripeAdapter
+
+    adapter = UsageStripeAdapter(
+        settings.STRIPE_SECRET_KEY,
+        api_version=settings.STRIPE_API_VERSION,
+    )
+    await run_usage_outbox_worker(
+        async_session_factory,
+        adapter,
+        poll_interval_seconds=5.0,
+    )
+
+
+def _usage_reporting_enabled() -> bool:
+    """Enable Stripe outbox delivery only with a sandbox key."""
+    from app.core.config import settings
+    from app.services.billing_reliability.stripe_gateway import validate_test_secret_key
+
+    if not settings.STRIPE_SECRET_KEY:
+        return False
+    try:
+        validate_test_secret_key(settings.STRIPE_SECRET_KEY)
+    except Exception:
+        logger.error("Stripe usage reporting disabled: a valid sandbox secret key is required")
+        return False
+    return True
+
+
 def _execution_poller_enabled() -> bool:
     """Only start the execution poller when provider credentials are configured.
 
@@ -83,6 +117,14 @@ async def run() -> None:
             "Execution poller disabled: no Razorpay provider credentials configured "
             "(set RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET). Authorized actions will "
             "remain in the ExecutionOutbox until credentials are configured."
+        )
+
+    if _usage_reporting_enabled():
+        tasks.append(asyncio.create_task(usage_reporting_loop()))
+    else:
+        logger.info(
+            "Stripe usage reporting disabled: set STRIPE_SECRET_KEY to an approved test key "
+            "to deliver persisted UsageOutbox records"
         )
 
     try:

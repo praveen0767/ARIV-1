@@ -2,7 +2,11 @@
 
 <img src="./logo.png" alt="ARIV logo" width="132" />
 
+<<<<<<< HEAD
 # ARIV — Revenue Assurance & Recovery for Stripe
+=======
+# ARIV — Revenue Recovery & Outcome Billing for Subscription Businesses
+>>>>>>> f900e16 (feat: complete ARIV Stripe billing and revenue recovery integration)
 
 **Recover what went unpaid. Find what was billed incorrectly. Make every adjustment auditable.**
 
@@ -14,7 +18,11 @@
 ![MCP](https://img.shields.io/badge/MCP-Governed%20Tool%20Runtime-087F70?style=for-the-badge)
 ![Next.js](https://img.shields.io/badge/Next.js-Operator%20Console-111827?style=for-the-badge&logo=next.js&logoColor=white)
 
+<<<<<<< HEAD
 **Detect → Diagnose → Decide → Govern → Recover → Reconcile → Discover Credits → Measure → Bill**
+=======
+**ARIV is a revenue recovery and outcome-billing control plane for global subscription businesses.** Recovery execution currently uses the Razorpay adapter; Stripe Billing Meters support ARIV's SaaS usage billing for eligible outcomes.
+>>>>>>> f900e16 (feat: complete ARIV Stripe billing and revenue recovery integration)
 
 </div>
 
@@ -31,7 +39,26 @@ Subscription businesses lose money in two directions:
 
 ARIV brings these problems into one operational workflow. It helps teams investigate failed payments, evaluate governed recovery actions, compare expected billing terms with observed invoice evidence, identify potential missing or misapplied credits, and preserve an audit trail for every financial outcome.
 
+<<<<<<< HEAD
 ARIV is not a payment processor and does not replace Stripe Billing. Stripe remains the payment and billing system of record. ARIV provides the intelligence, controls, evidence and workflow around it.
+=======
+- ✅ Real Razorpay Test API integration
+- ✅ Deterministic financial safety — AI proposes; `PolicyEngine` authorizes
+- ✅ No single AI component can independently move money
+- ✅ Real MCP / Tool Runtime with `MCPToolGateway`
+- ✅ 302 tests passing, 0 failed
+- ✅ 100% decision coverage in both reported Test-Mode benchmark cohorts
+- ✅ Honest recovery accounting — benchmark cohorts report **0 verified recoveries**
+- ✅ Separate provider-confirmed customer recovery demonstrated in Razorpay Test Mode
+- ✅ Economic optimization through ENR ranking
+- ✅ Systemic / route-aware recovery intelligence
+- ✅ Durable execution with transactional outbox and worker leases
+- ✅ Attribution only after provider confirmation
+- ✅ Stripe outcome billing from eligible provider-confirmed USD recoveries
+- ✅ Tenant-isolated semantic recovery memory
+- ✅ ASK ARIV conversational recovery control
+- ✅ Structured operational auditability
+>>>>>>> f900e16 (feat: complete ARIV Stripe billing and revenue recovery integration)
 
 ### The product in one sentence
 
@@ -429,7 +456,50 @@ Reconciliation and audit record
 
 The appropriate Stripe operation depends on invoice state and the commercial meaning of the adjustment. A credit note, customer balance transaction or credit grant is not interchangeable in every billing situation.
 
+<<<<<<< HEAD
 **Status boundary:** contract/scenario and invoice-evidence infrastructure exists in the Billing Reliability subsystem. End-to-end automated credit discovery across live merchant invoices and automatic issuance of all adjustment types must be validated separately. Do not describe a suggested credit as an issued Stripe credit unless the provider confirms it.
+=======
+## Stripe Usage Billing Evidence
+
+The Usage Billing view (`/usage`) follows the outcome billing trail:
+
+```text
+Provider-confirmed recovery
+  → action attribution checks
+  → PostgreSQL usage ledger + durable outbox (same transaction)
+  → Stripe Billing Meter Event (ARIV billing customer)
+  → accepted / pending aggregation evidence
+```
+
+Only positive, provider-referenced, action-attributed USD outcomes with an existing action and the configured ARIV billing customer are eligible. Organic, baseline, unknown, unsupported-currency, and counterfactual incremental-recovery amounts are excluded. Stripe API acceptance is not invoice proof; reporting remains `ACCEPTED` until separate aggregation or invoice evidence is available. The current baseline is labelled **Not experimentally validated**.
+
+This integrates Stripe **monetization**, not Stripe-native recovery execution. The recovery execution path and provider confirmation remain on the existing Razorpay adapter. The demo does not fabricate payment or recovery evidence.
+
+### Run the usage billing view
+
+1. Start PostgreSQL, Redis, and Qdrant, then apply migrations with `python -m alembic upgrade head`.
+2. Configure the existing ARIV platform Stripe **test** customer ID as `tenant.config["ariv_billing_customer_id"]`. In the organiser-approved Stripe sandbox, configure one Billing Meter with event name `ariv_recovered_usd`, customer payload key `stripe_customer_id`, value key `value`, and USD pricing. Do not put Stripe credentials in `NEXT_PUBLIC_*` variables.
+3. Set `STRIPE_SECRET_KEY` server-side in `.env` and run the read-only `python -m app.services.billing_reliability.stripe_preflight`.
+4. Start the API (`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`), the background worker (`python -m app.worker`), and the frontend (`cd frontend; $env:API_BASE='http://127.0.0.1:8000'; npm run dev`).
+5. Open `http://127.0.0.1:3000/usage`. A meter event is queued only by a real provider-confirmed eligible recovery; the usage worker sends it after the outcome/ledger/outbox transaction commits.
+
+The current Stripe preflight verifies the configured sandbox account and Test Clock API. It does not establish meter or invoice evidence. Verify aggregation/invoice inclusion separately in the Stripe sandbox before describing a usage amount as invoiced.
+
+```text
+Action Success
+      ≠
+Payment Success
+      ≠
+Attributed Recovery
+```
+
+This prevents:
+
+- counting payment-link creation as revenue
+- counting execution success as payment success
+- claiming gross recovery when causality is unknown
+- mixing Test-Mode demonstration results into batch benchmark denominators
+>>>>>>> f900e16 (feat: complete ARIV Stripe billing and revenue recovery integration)
 
 ---
 

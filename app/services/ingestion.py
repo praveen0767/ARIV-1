@@ -26,7 +26,7 @@ from app.domain.recovery.recovery_outcome import RecoveryOutcome, RecoveryOutcom
 from app.services.classification import ClassificationService
 from app.services.decision_engine import DecisionEngineService
 from app.services.activity import ActivityService, OperationalEventType
-from app.services.recovery import RecoveryService
+from app.services.recovery.recovery_service import RecoveryService
 from app.services.telegram import TelegramNotifier
 from app.services.qdrant_memory import QdrantMemoryService
 

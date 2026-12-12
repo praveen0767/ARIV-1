@@ -28,7 +28,7 @@ from app.domain.recovery.recovery_outcome import RecoveryOutcome, RecoveryOutcom
 from app.domain.recovery.recovery_measurement import RecoveryMeasurement
 from app.services.embedding import EmbeddingService
 from app.services.qdrant_memory import QdrantMemoryService
-from app.services.recovery import RecoveryService
+from app.services.recovery.recovery_service import RecoveryService
 from app.services.activity import ActivityService
 
 logger = logging.getLogger("ariv.services.dashboard")

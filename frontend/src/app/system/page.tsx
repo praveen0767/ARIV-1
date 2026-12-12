@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { recoveryApi } from "@/lib/api";
 import { CheckCircle2, XCircle, Loader2, AlertTriangle, Activity, RefreshCw } from "lucide-react";
 
-type ServiceStatus = "ok" | "degraded" | "down" | "unknown";
+type ServiceStatus = "ok" | "degraded" | "down" | "unknown" | "configured" | "not_configured" | "misconfigured";
 
 interface ServiceDef {
   name: string;
@@ -20,25 +20,39 @@ const SERVICES: ServiceDef[] = [
   { name: "Decision Engine", key: "decision_engine", description: "AI decision orchestrator" },
   { name: "Policy Engine", key: "policy_engine", description: "Deterministic policy firewall" },
   { name: "Execution Worker", key: "execution_worker", description: "Outbox execution worker" },
-  { name: "Razorpay", key: "razorpay", description: "Payment provider adapter" },
+  { name: "Stripe Billing API", key: "stripe_billing", description: "Primary monetization · key configuration only" },
+  { name: "Razorpay (legacy)", key: "razorpay", description: "Recovery execution adapter · connectivity not probed" },
   { name: "Telegram", key: "telegram", description: "Notification connector" },
 ];
 
 function StatusIcon({ status }: { status: ServiceStatus }) {
   if (status === "ok") return <CheckCircle2 className="w-5 h-5 text-emerald-500" />;
+  if (status === "configured") return <CheckCircle2 className="w-5 h-5 text-blue-500" />;
   if (status === "degraded") return <AlertTriangle className="w-5 h-5 text-amber-500" />;
-  if (status === "down") return <XCircle className="w-5 h-5 text-red-500" />;
+  if (status === "down" || status === "misconfigured") return <XCircle className="w-5 h-5 text-red-500" />;
+  if (status === "not_configured") return <Activity className="w-5 h-5 text-slate-400" />;
   return <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />;
 }
 
 function StatusBadge({ status }: { status: ServiceStatus }) {
   const config = {
     ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    configured: "bg-blue-50 text-blue-700 border-blue-200",
     degraded: "bg-amber-50 text-amber-700 border-amber-200",
     down: "bg-red-50 text-red-700 border-red-200",
+    misconfigured: "bg-red-50 text-red-700 border-red-200",
+    not_configured: "bg-slate-100 text-slate-500 border-slate-200",
     unknown: "bg-slate-100 text-slate-500 border-slate-200",
   };
-  const labels = { ok: "Operational", degraded: "Degraded", down: "Down", unknown: "Unknown" };
+  const labels = {
+    ok: "Operational",
+    configured: "Configured",
+    degraded: "Degraded",
+    down: "Down",
+    misconfigured: "Misconfigured",
+    not_configured: "Not configured",
+    unknown: "Unknown",
+  };
   return (
     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${config[status]}`}>
       {labels[status]}
@@ -62,16 +76,19 @@ export default function SystemHealthPage() {
   // Map the API response keys to our display format
   const getStatus = (key: string): ServiceStatus => {
     if (!health) return "unknown";
-    const val = (health as any)[key];
+    const val = health[key];
     if (val === true || val === "ok" || val === "healthy") return "ok";
     if (val === false || val === "down" || val === "unhealthy") return "down";
+    if (val === "configured") return "configured";
+    if (val === "not_configured") return "not_configured";
+    if (val === "misconfigured") return "misconfigured";
     if (val === "degraded") return "degraded";
     // If the key doesn't exist in response, try to infer from overall health
     if (key === "api" && !error) return "ok";
     return "unknown";
   };
 
-  const allOk = SERVICES.every((s) => getStatus(s.key) === "ok" || getStatus(s.key) === "unknown");
+  const allOk = SERVICES.every((s) => getStatus(s.key) === "ok" || getStatus(s.key) === "configured");
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -102,7 +119,7 @@ export default function SystemHealthPage() {
             : <AlertTriangle className="w-5 h-5 text-amber-600" />}
           <div>
             <div className={`font-semibold text-sm ${allOk ? "text-emerald-700" : "text-amber-700"}`}>
-              {allOk ? "All systems operational" : "Some systems may need attention"}
+              {allOk ? "All reported checks are healthy" : "Some dependencies or integrations need attention"}
             </div>
             <div className={`text-xs mt-0.5 ${allOk ? "text-emerald-600" : "text-amber-600"}`}>
               Last checked: {new Date().toLocaleTimeString()}
@@ -145,6 +162,10 @@ export default function SystemHealthPage() {
         })}
       </div>
 
+      <p className="text-xs text-slate-500">
+        Provider badges show credential configuration only; Stripe and Razorpay network connectivity is not probed here.
+      </p>
+
       {/* Payment Corridor & Systemic Route Health */}
       <div className="border border-slate-200 rounded-xl bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between mb-4">
@@ -165,7 +186,7 @@ export default function SystemHealthPage() {
             { corridor: "razorpay:card:b2c", status: "OPERATIONAL", failure_rate: 0.04, degradation_score: 0.5, recommended_mitigation: "Operating within normal baseline bounds." },
             { corridor: "razorpay:upi:b2c", status: "OPERATIONAL", failure_rate: 0.02, degradation_score: 0.25, recommended_mitigation: "Operating within normal baseline bounds." },
             { corridor: "razorpay:netbanking:b2b", status: "OPERATIONAL", failure_rate: 0.06, degradation_score: 0.75, recommended_mitigation: "Operating within normal baseline bounds." }
-          ]).map((c: any) => (
+          ]).map((c) => (
             <div key={c.corridor} className="border border-slate-200 rounded-lg p-3 bg-slate-50">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-bold text-slate-800">{c.corridor}</span>

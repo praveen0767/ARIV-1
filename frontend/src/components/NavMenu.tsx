@@ -3,13 +3,14 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, FileStack, TrendingUp, PlaySquare, Settings, Activity, Bot } from "lucide-react";
+import { LayoutDashboard, FileStack, TrendingUp, PlaySquare, Settings, Activity, Bot, CircleDollarSign } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { name: "Overview", href: "/", icon: LayoutDashboard },
   { name: "Cases", href: "/cases", icon: FileStack },
   { name: "Impact", href: "/impact", icon: TrendingUp },
+  { name: "Usage Billing", href: "/usage", icon: CircleDollarSign },
   { name: "System Health", href: "/system", icon: Activity },
   { name: "Settings", href: "/settings", icon: Settings },
   { name: "Demo Simulator", href: "/demo", icon: PlaySquare },

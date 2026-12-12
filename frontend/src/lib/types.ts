@@ -4,8 +4,8 @@ export interface KPIStats {
   attempted_recovery: number;
   recovered_revenue: number;
   estimated_incremental_recovery: number;
-  observed_treatment_recovery: number;
-  observed_control_recovery: number;
+  observed_treatment_recovery?: number;
+  observed_control_recovery?: number;
   recovery_rate_pct: number;
   is_estimate: boolean;
   label: string;
@@ -38,7 +38,7 @@ export interface RecentCase {
   outcome_status: string;
   recovered_amount_minor: number;
   recovery_source: string;
-  created_at: string;
+  created_at: string | null;
   updated_at?: string;
 }
 
@@ -62,6 +62,25 @@ export interface DashboardData {
   action_performance: ActionPerformance[];
   recent_cases: RecentCase[];
   recent_activity?: OperationalActivityItem[];
+}
+
+export interface UsageBillingItem {
+  outcome_id: string;
+  outcome_status: string;
+  provider_confirmed: boolean;
+  recovered_amount_minor: number;
+  currency: string;
+  attribution_source: string;
+  action_id: string | null;
+  billable_eligible: boolean;
+  baseline_status: string;
+  ledger_id: string | null;
+  meter_event_identifier: string | null;
+  reporting_status: string | null;
+  outbox_status: string | null;
+  outbox_attempt_count: number | null;
+  stripe_meter_event_id: string | null;
+  created_at: string | null;
 }
 
 export interface TimelineEvent {
